@@ -1,0 +1,1130 @@
+/*
+ * Admin console style variants.
+ *
+ * Driven entirely by attributes on <html> (set by theme-lab/settings.ts):
+ *
+ *   data-p2-style    classic | edge | ledger | vault
+ *   data-p2-accent   default | blue | indigo | violet | orange | emerald | mono
+ *   data-p2-sidebar  default | flush | tinted | contrast
+ *   data-p2-font     default | inter | geist | figtree | manrope | plex | system
+ *   data-p2-density  default | comfortable | compact
+ *   data-p2-radius   default | sharp | soft | round
+ *   data-p2-width    default | full | contained
+ *   class pf-v5-theme-dark   (dark mode, owned by admin-ui's colorScheme.ts)
+ *
+ * "classic" is the current phasetwo-ui look (index.css) and none of the
+ * structural rules below apply to it; only the accent knob reaches it, through
+ * --primary.
+ *
+ * Layout: 1) palettes per style and mode, 2) knob overrides, 3) the
+ * structural rules that restyle PatternFly using the --p2-* tokens.
+ * Selectors are prefixed with :root[...] so they outrank PatternFly's own
+ * component rules and the dark-mode corrections in index.css without
+ * !important.
+ */
+
+/* ------------------------------------------------------------------------ */
+/* 1. Palettes                                                              */
+/* ------------------------------------------------------------------------ */
+
+/* Edge: Cloudflare-like. Neutral greys, near-black dark mode, flush sidebar
+   with pill-shaped active items, blue primary, segmented tabs. */
+:root[data-p2-style="edge"] {
+  --p2-app-bg: #ffffff;
+  --p2-surface: #ffffff;
+  --p2-surface-2: #f6f6f7;
+  --p2-surface-3: #ededef;
+  --p2-border: #e5e5e7;
+  --p2-border-strong: #d4d4d8;
+  --p2-fg: #18181b;
+  --p2-fg-muted: #5f5f68;
+  --p2-fg-subtle: #8b8b94;
+
+  --p2-masthead-bg: #ffffff;
+  --p2-masthead-fg: #18181b;
+  --p2-masthead-border: #e5e5e7;
+
+  --p2-sidebar-bg: #ffffff;
+  --p2-sidebar-fg: #27272a;
+  --p2-sidebar-muted: #71717a;
+  --p2-sidebar-hover: #f4f4f5;
+  --p2-sidebar-active-bg: #ededef;
+  --p2-sidebar-active-fg: #09090b;
+  --p2-sidebar-border: #e5e5e7;
+  --p2-nav-active-weight: 500;
+
+  --p2-primary: #0b5fdb;
+  --p2-primary-hover: #0a50b8;
+  --p2-primary-fg: #ffffff;
+  --p2-link: #0b5fdb;
+
+  --p2-input-bg: #ffffff;
+  --p2-input-border: #d4d4d8;
+  --p2-table-head-bg: transparent;
+  --p2-table-frame: 1px solid var(--p2-border);
+  --p2-shadow-card: none;
+  --p2-shadow-pop: 0 8px 28px rgb(0 0 0 / 0.12);
+
+  --p2-font: "Geist Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --p2-title-size: 26px;
+  --p2-title-weight: 600;
+  --p2-radius: 8px;
+  --p2-radius-lg: 10px;
+  --p2-content-max: 100%;
+}
+
+:root[data-p2-style="edge"].pf-v5-theme-dark {
+  --p2-app-bg: #000000;
+  --p2-surface: #0c0c0d;
+  --p2-surface-2: #151517;
+  --p2-surface-3: #1f1f22;
+  --p2-border: #26262a;
+  --p2-border-strong: #36363b;
+  --p2-fg: #f4f4f5;
+  --p2-fg-muted: #a1a1aa;
+  --p2-fg-subtle: #71717a;
+
+  --p2-masthead-bg: #000000;
+  --p2-masthead-fg: #f4f4f5;
+  --p2-masthead-border: #26262a;
+
+  --p2-sidebar-bg: #000000;
+  --p2-sidebar-fg: #e4e4e7;
+  --p2-sidebar-muted: #8b8b94;
+  --p2-sidebar-hover: #141416;
+  --p2-sidebar-active-bg: #1f1f22;
+  --p2-sidebar-active-fg: #ffffff;
+  --p2-sidebar-border: #26262a;
+
+  --p2-primary: #2f7cf6;
+  --p2-primary-hover: #4b8ff8;
+  --p2-link: #6aa5ff;
+
+  --p2-input-bg: #0c0c0d;
+  --p2-input-border: #36363b;
+  --p2-shadow-pop: 0 12px 32px rgb(0 0 0 / 0.6);
+}
+
+/* Ledger: Stripe-like. White canvas, slate-navy ink, violet primary, active
+   nav shown by colour rather than a fill, underlined tabs, open tables. */
+:root[data-p2-style="ledger"] {
+  --p2-app-bg: #ffffff;
+  --p2-surface: #ffffff;
+  --p2-surface-2: #f6f8fa;
+  --p2-surface-3: #ebeef1;
+  --p2-border: #ebeef1;
+  --p2-border-strong: #d5dbe1;
+  --p2-fg: #1a2233;
+  --p2-fg-muted: #596171;
+  --p2-fg-subtle: #87909f;
+
+  --p2-masthead-bg: #ffffff;
+  --p2-masthead-fg: #1a2233;
+  --p2-masthead-border: #ebeef1;
+
+  --p2-sidebar-bg: #ffffff;
+  --p2-sidebar-fg: #353a44;
+  --p2-sidebar-muted: #687385;
+  --p2-sidebar-hover: transparent;
+  --p2-sidebar-active-bg: transparent;
+  --p2-sidebar-active-fg: #635bff;
+  --p2-sidebar-border: #ebeef1;
+  --p2-nav-active-weight: 600;
+
+  --p2-primary: #635bff;
+  --p2-primary-hover: #5149e8;
+  --p2-primary-fg: #ffffff;
+  --p2-link: #635bff;
+
+  --p2-input-bg: #ffffff;
+  --p2-input-border: #d5dbe1;
+  --p2-table-head-bg: transparent;
+  --p2-table-frame: none;
+  --p2-shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 2px 8px rgb(16 24 40 / 0.06);
+  --p2-shadow-pop: 0 10px 30px rgb(48 49 61 / 0.16), 0 2px 6px rgb(48 49 61 / 0.08);
+
+  --p2-font: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --p2-title-size: 28px;
+  --p2-title-weight: 700;
+  --p2-radius: 6px;
+  --p2-radius-lg: 10px;
+  --p2-content-max: 100%;
+}
+
+:root[data-p2-style="ledger"].pf-v5-theme-dark {
+  --p2-app-bg: #12151f;
+  --p2-surface: #181c28;
+  --p2-surface-2: #1e2331;
+  --p2-surface-3: #272d3d;
+  --p2-border: #2a3040;
+  --p2-border-strong: #3a4154;
+  --p2-fg: #e6e9ef;
+  --p2-fg-muted: #9aa3b2;
+  --p2-fg-subtle: #6f788a;
+
+  --p2-masthead-bg: #12151f;
+  --p2-masthead-fg: #e6e9ef;
+  --p2-masthead-border: #2a3040;
+
+  --p2-sidebar-bg: #12151f;
+  --p2-sidebar-fg: #c9ceda;
+  --p2-sidebar-muted: #8790a2;
+  --p2-sidebar-active-fg: #a29dff;
+  --p2-sidebar-border: #2a3040;
+
+  --p2-primary: #7a73ff;
+  --p2-primary-hover: #8f89ff;
+  --p2-link: #a29dff;
+
+  --p2-input-bg: #12151f;
+  --p2-input-border: #3a4154;
+  --p2-shadow-card: none;
+  --p2-shadow-pop: 0 12px 32px rgb(0 0 0 / 0.5);
+}
+
+/* Vault: WorkOS-like. Charcoal surfaces, raised sidebar panel, framed cards
+   and tables with a header band, indigo primary, contained content column. */
+:root[data-p2-style="vault"] {
+  --p2-app-bg: #fcfcfd;
+  --p2-surface: #ffffff;
+  --p2-surface-2: #f5f5f7;
+  --p2-surface-3: #ebebef;
+  --p2-border: #e6e6ea;
+  --p2-border-strong: #d4d4da;
+  --p2-fg: #1b1b1f;
+  --p2-fg-muted: #63636e;
+  --p2-fg-subtle: #8e8e99;
+
+  --p2-masthead-bg: #fcfcfd;
+  --p2-masthead-fg: #1b1b1f;
+  --p2-masthead-border: #e6e6ea;
+
+  --p2-sidebar-bg: #f6f6f8;
+  --p2-sidebar-fg: #2b2b31;
+  --p2-sidebar-muted: #7a7a85;
+  --p2-sidebar-hover: #ececf0;
+  --p2-sidebar-active-bg: #e4e4ea;
+  --p2-sidebar-active-fg: #111114;
+  --p2-sidebar-border: #e6e6ea;
+  --p2-nav-active-weight: 500;
+
+  --p2-primary: #5b5bd6;
+  --p2-primary-hover: #4c4cc4;
+  --p2-primary-fg: #ffffff;
+  --p2-link: #5b5bd6;
+
+  --p2-input-bg: #ffffff;
+  --p2-input-border: #d4d4da;
+  --p2-table-head-bg: #f5f5f7;
+  --p2-table-frame: 1px solid var(--p2-border);
+  --p2-shadow-card: none;
+  --p2-shadow-pop: 0 12px 32px rgb(20 20 30 / 0.14);
+
+  --p2-font: "Figtree Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --p2-title-size: 26px;
+  --p2-title-weight: 600;
+  --p2-radius: 6px;
+  --p2-radius-lg: 12px;
+  --p2-content-max: 1080px;
+  --p2-content-pad: 24px;
+}
+
+:root[data-p2-style="vault"].pf-v5-theme-dark {
+  --p2-app-bg: #111113;
+  --p2-surface: #18181b;
+  --p2-surface-2: #1e1e22;
+  --p2-surface-3: #27272c;
+  --p2-border: #2a2a30;
+  --p2-border-strong: #3a3a41;
+  --p2-fg: #ededf0;
+  --p2-fg-muted: #a1a1aa;
+  --p2-fg-subtle: #71717a;
+
+  --p2-masthead-bg: #111113;
+  --p2-masthead-fg: #ededf0;
+  --p2-masthead-border: #222226;
+
+  --p2-sidebar-bg: #151517;
+  --p2-sidebar-fg: #dcdce0;
+  --p2-sidebar-muted: #85858f;
+  --p2-sidebar-hover: #1d1d21;
+  --p2-sidebar-active-bg: #26262b;
+  --p2-sidebar-active-fg: #ffffff;
+  --p2-sidebar-border: #222226;
+
+  --p2-primary: #6366f1;
+  --p2-primary-hover: #7577f3;
+  --p2-link: #9b9df7;
+
+  --p2-input-bg: #18181b;
+  --p2-input-border: #3a3a41;
+  --p2-table-head-bg: #1c1c20;
+  --p2-shadow-pop: 0 12px 32px rgb(0 0 0 / 0.55);
+}
+
+/* ------------------------------------------------------------------------ */
+/* 2. Knobs                                                                 */
+/* ------------------------------------------------------------------------ */
+
+/* Accent. Applies to classic too (through --primary in index.css). */
+:root[data-p2-accent="blue"] { --p2-primary: #0b5fdb; --p2-primary-hover: #0a50b8; --p2-link: #0b5fdb; }
+:root[data-p2-accent="blue"].pf-v5-theme-dark { --p2-primary: #2f7cf6; --p2-primary-hover: #4b8ff8; --p2-link: #6aa5ff; }
+:root[data-p2-accent="indigo"] { --p2-primary: #5b5bd6; --p2-primary-hover: #4c4cc4; --p2-link: #5b5bd6; }
+:root[data-p2-accent="indigo"].pf-v5-theme-dark { --p2-primary: #6366f1; --p2-primary-hover: #7577f3; --p2-link: #9b9df7; }
+:root[data-p2-accent="violet"] { --p2-primary: #635bff; --p2-primary-hover: #5149e8; --p2-link: #635bff; }
+:root[data-p2-accent="violet"].pf-v5-theme-dark { --p2-primary: #7a73ff; --p2-primary-hover: #8f89ff; --p2-link: #a29dff; }
+:root[data-p2-accent="orange"] { --p2-primary: #e8590c; --p2-primary-hover: #cc4c08; --p2-link: #c2410c; }
+:root[data-p2-accent="orange"].pf-v5-theme-dark { --p2-primary: #f6821f; --p2-primary-hover: #f8973f; --p2-link: #fb9a4b; }
+:root[data-p2-accent="emerald"] { --p2-primary: #059669; --p2-primary-hover: #047857; --p2-link: #047857; }
+:root[data-p2-accent="emerald"].pf-v5-theme-dark { --p2-primary: #10b981; --p2-primary-hover: #34d399; --p2-link: #34d399; }
+:root[data-p2-accent="mono"] { --p2-primary: #18181b; --p2-primary-hover: #3f3f46; --p2-primary-fg: #ffffff; --p2-link: #18181b; }
+:root[data-p2-accent="mono"].pf-v5-theme-dark { --p2-primary: #f4f4f5; --p2-primary-hover: #d4d4d8; --p2-primary-fg: #09090b; --p2-link: #f4f4f5; }
+
+:root[data-p2-accent]:not([data-p2-accent="default"]) {
+  --primary: var(--p2-primary);
+  --primary-hover: var(--p2-primary-hover);
+  --primary-foreground: var(--p2-primary-fg, #fff);
+  --ring: var(--p2-primary);
+}
+
+/* Sidebar */
+:root[data-p2-style][data-p2-sidebar="flush"] {
+  --p2-sidebar-bg: var(--p2-app-bg);
+}
+:root[data-p2-style][data-p2-sidebar="tinted"] {
+  --p2-sidebar-bg: var(--p2-surface-2);
+  --p2-sidebar-hover: var(--p2-surface-3);
+  --p2-sidebar-active-bg: var(--p2-border);
+}
+:root[data-p2-style][data-p2-sidebar="contrast"] {
+  --p2-sidebar-bg: #111113;
+  --p2-sidebar-fg: #e4e4e7;
+  --p2-sidebar-muted: #8b8b94;
+  --p2-sidebar-hover: #1d1d21;
+  --p2-sidebar-active-bg: #2a2a30;
+  --p2-sidebar-active-fg: #ffffff;
+  --p2-sidebar-border: #232327;
+  --p2-masthead-bg: #111113;
+  --p2-masthead-fg: #f4f4f5;
+  --p2-masthead-border: #232327;
+}
+
+/* Font */
+:root[data-p2-font="inter"] { --p2-font: "Inter Variable", ui-sans-serif, system-ui, sans-serif; }
+:root[data-p2-font="geist"] { --p2-font: "Geist Variable", ui-sans-serif, system-ui, sans-serif; }
+:root[data-p2-font="figtree"] { --p2-font: "Figtree Variable", ui-sans-serif, system-ui, sans-serif; }
+:root[data-p2-font="manrope"] { --p2-font: "Manrope Variable", ui-sans-serif, system-ui, sans-serif; }
+:root[data-p2-font="plex"] { --p2-font: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif; }
+:root[data-p2-font="system"] { --p2-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+
+/* Density */
+:root[data-p2-style] {
+  --p2-fs: 14px;
+  --p2-fs-sm: 13px;
+  --p2-row-py: 12px;
+  --p2-nav-py: 7px;
+  --p2-btn-py: 7px;
+}
+:root[data-p2-density="compact"] {
+  --p2-fs: 13px;
+  --p2-fs-sm: 12px;
+  --p2-row-py: 7px;
+  --p2-nav-py: 4px;
+  --p2-btn-py: 5px;
+  --pf-v5-global--spacer--md: 0.75rem;
+  --pf-v5-global--spacer--lg: 1.125rem;
+  --pf-v5-global--spacer--xl: 1.5rem;
+}
+
+/* Corners */
+:root[data-p2-radius="sharp"] { --p2-radius: 2px; --p2-radius-lg: 4px; }
+:root[data-p2-radius="soft"] { --p2-radius: 6px; --p2-radius-lg: 8px; }
+:root[data-p2-radius="round"] { --p2-radius: 10px; --p2-radius-lg: 14px; }
+
+/* Width */
+:root[data-p2-width="full"] { --p2-content-max: 100%; --p2-content-pad: 0px; }
+:root[data-p2-width="contained"] { --p2-content-max: 1080px; --p2-content-pad: 24px; }
+
+/* ------------------------------------------------------------------------ */
+/* 3. Structure (every style except classic)                                */
+/* ------------------------------------------------------------------------ */
+
+:root[data-p2-style]:not([data-p2-style="classic"]) {
+  /* Feed the shadcn tokens so Tailwind-built Phase Two pages follow along. */
+  --background: var(--p2-app-bg);
+  --foreground: var(--p2-fg);
+  --card: var(--p2-surface);
+  --card-foreground: var(--p2-fg);
+  --popover: var(--p2-surface);
+  --popover-foreground: var(--p2-fg);
+  --primary: var(--p2-primary);
+  --primary-hover: var(--p2-primary-hover);
+  --primary-foreground: var(--p2-primary-fg, #fff);
+  --secondary: var(--p2-surface-2);
+  --secondary-foreground: var(--p2-fg);
+  --muted: var(--p2-surface-2);
+  --muted-foreground: var(--p2-fg-muted);
+  --accent: var(--p2-surface-3);
+  --accent-foreground: var(--p2-fg);
+  --border: var(--p2-border);
+  --input: var(--p2-input-border);
+  --ring: var(--p2-primary);
+  --radius: var(--p2-radius);
+  --font-sans: var(--p2-font);
+  --nav-surface: var(--p2-sidebar-bg);
+  --nav-surface-emphasis: var(--p2-masthead-bg);
+  --nav-hover: var(--p2-sidebar-hover);
+  --nav-active: var(--p2-sidebar-active-bg);
+  --nav-border: var(--p2-sidebar-border);
+
+  /* PatternFly globals not already mapped in index.css */
+  --pf-v5-global--BackgroundColor--100: var(--p2-surface);
+  --pf-v5-global--BackgroundColor--200: var(--p2-app-bg);
+  --pf-v5-global--BackgroundColor--light-300: var(--p2-app-bg);
+  --pf-v5-global--link--Color: var(--p2-link);
+  --pf-v5-global--link--Color--hover: var(--p2-link);
+  --pf-v5-global--link--Color--dark: var(--p2-link);
+  --pf-v5-global--link--Color--dark--hover: var(--p2-link);
+  --pf-v5-global--primary-color--100: var(--p2-primary);
+  --pf-v5-global--primary-color--200: var(--p2-primary-hover);
+  --pf-v5-global--BorderRadius--sm: var(--p2-radius);
+  --pf-v5-global--BorderRadius--lg: var(--p2-radius-lg);
+  --pf-v5-global--FontSize--md: var(--p2-fs);
+  --pf-v5-global--FontSize--sm: var(--p2-fs-sm);
+  --pf-v5-global--FontSize--xs: 12px;
+  --pf-v5-global--FontSize--lg: calc(var(--p2-fs) + 2px);
+  --pf-v5-global--FontSize--xl: 20px;
+  --pf-v5-global--FontSize--2xl: 22px;
+  --pf-v5-global--FontWeight--bold: 600;
+  --pf-v5-global--FontFamily--text: var(--p2-font);
+  --pf-v5-global--FontFamily--heading: var(--p2-font);
+  --pf-v5-global--FontFamily--text--vf: var(--p2-font);
+  --pf-v5-global--FontFamily--heading--vf: var(--p2-font);
+  --pf-v5-global--FontFamily--monospace: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --pf-v5-global--FontFamily--monospace--vf: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --pf-v5-global--BoxShadow--md: var(--p2-shadow-pop);
+  --pf-v5-global--BoxShadow--lg: var(--p2-shadow-pop);
+
+  background-color: var(--p2-app-bg);
+  color: var(--p2-fg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "cv11", "ss01";
+  scrollbar-color: var(--p2-border-strong) transparent;
+
+  & body {
+    font-family: var(--p2-font);
+    font-size: var(--p2-fs);
+    background-color: var(--p2-app-bg);
+    color: var(--p2-fg);
+  }
+
+  /* --- Page frame ------------------------------------------------------- */
+
+  & .pf-v5-c-page {
+    --pf-v5-c-page--BackgroundColor: var(--p2-app-bg);
+    --pf-v5-c-page__main-section--BackgroundColor: var(--p2-app-bg);
+    --pf-v5-c-page__main-section--m-light--BackgroundColor: var(--p2-app-bg);
+    --pf-v5-c-page__main-breadcrumb--BackgroundColor: var(--p2-app-bg);
+    --pf-v5-c-page__main-tabs--BackgroundColor: var(--p2-app-bg);
+    background-color: var(--p2-app-bg);
+    color: var(--p2-fg);
+  }
+
+  & .pf-v5-c-page__main,
+  & .pf-v5-c-page__main-section,
+  & .pf-v5-c-page__main-breadcrumb,
+  & .pf-v5-c-page__main-section.pf-m-light {
+    background-color: var(--p2-app-bg);
+    color: var(--p2-fg);
+  }
+
+  & .pf-v5-c-page__main {
+    padding-inline: max(var(--p2-content-pad, 0px), (100% - var(--p2-content-max, 100%)) / 2);
+  }
+
+  & .pf-v5-c-divider {
+    --pf-v5-c-divider--BackgroundColor: var(--p2-border);
+  }
+
+  /* --- Masthead --------------------------------------------------------- */
+
+  & .pf-v5-c-masthead {
+    --pf-v5-c-masthead--BackgroundColor: var(--p2-masthead-bg);
+    --pf-v5-c-masthead__main--before--BorderBottomColor: var(--p2-masthead-border);
+    --pf-v5-c-masthead--item-border-color--base: var(--p2-masthead-border);
+    --pf-v5-c-masthead--c-toolbar--BackgroundColor: transparent;
+    --pf-v5-global--Color--100: var(--p2-masthead-fg);
+    --pf-v5-global--Color--200: var(--p2-masthead-fg);
+    --pf-v5-global--BorderColor--100: var(--p2-masthead-border);
+    --pf-v5-c-menu-toggle--Color: var(--p2-masthead-fg);
+    --pf-v5-c-menu-toggle__toggle-icon--Color: var(--p2-masthead-fg);
+    --pf-v5-c-menu-toggle--BackgroundColor: transparent;
+    --pf-v5-c-menu-toggle--hover--BackgroundColor: color-mix(in srgb, var(--p2-masthead-fg) 8%, transparent);
+    --pf-v5-c-menu-toggle--before--BorderTopColor: transparent;
+    --pf-v5-c-menu-toggle--before--BorderRightColor: transparent;
+    --pf-v5-c-menu-toggle--before--BorderLeftColor: transparent;
+    --pf-v5-c-menu-toggle--before--BorderBottomColor: transparent;
+    --pf-v5-c-masthead--c-menu-toggle--before--BorderLeftColor: transparent;
+    --pf-v5-c-masthead--c-menu-toggle--before--BorderRightColor: transparent;
+    --pf-v5-c-masthead--c-menu-toggle--before--BorderTopColor: transparent;
+    --pf-v5-c-button--m-plain--Color: var(--p2-masthead-fg);
+    --pf-v5-c-button--m-plain--hover--Color: var(--p2-masthead-fg);
+    background-color: var(--p2-masthead-bg);
+    color: var(--p2-masthead-fg);
+    border-bottom: 1px solid var(--p2-masthead-border);
+    min-height: 60px;
+    padding-block: 0;
+  }
+
+  & .pf-v5-c-masthead .pf-v5-c-menu-toggle {
+    border-radius: var(--p2-radius);
+    color: var(--p2-masthead-fg);
+  }
+  & .pf-v5-c-masthead .pf-v5-c-menu-toggle::before,
+  & .pf-v5-c-masthead .pf-v5-c-menu-toggle::after {
+    border-color: transparent;
+  }
+  & .pf-v5-c-masthead .pf-v5-c-button.pf-m-plain,
+  & .pf-v5-c-masthead .pf-v5-c-masthead__toggle .pf-v5-c-button {
+    color: var(--p2-masthead-fg);
+  }
+  & .pf-v5-c-masthead .pf-v5-c-label {
+    --pf-v5-c-label--BackgroundColor: color-mix(in srgb, var(--p2-masthead-fg) 8%, transparent);
+    --pf-v5-c-label--Color: var(--p2-masthead-fg);
+    --pf-v5-c-label__content--Color: var(--p2-masthead-fg);
+    --pf-v5-c-label__content--before--BorderColor: color-mix(in srgb, var(--p2-masthead-fg) 14%, transparent);
+    color: var(--p2-masthead-fg);
+  }
+  & .p2-masthead-stat {
+    background: color-mix(in srgb, var(--p2-masthead-fg) 7%, transparent);
+    color: var(--p2-masthead-fg);
+    border: 1px solid color-mix(in srgb, var(--p2-masthead-fg) 10%, transparent);
+  }
+  & .p2-masthead-stat:hover {
+    background: color-mix(in srgb, var(--p2-masthead-fg) 13%, transparent);
+  }
+  & img.keycloak__pageheader_brand {
+    height: 26px;
+  }
+
+  /* --- Sidebar ---------------------------------------------------------- */
+
+  & .keycloak__page_nav__nav,
+  & .pf-v5-c-page__sidebar {
+    --pf-v5-c-page__sidebar--BackgroundColor: var(--p2-sidebar-bg);
+    --pf-v5-c-page__sidebar-body--m-menu--BorderTopColor: transparent;
+    --pf-v5-c-nav__link--Color: var(--p2-sidebar-fg);
+    --pf-v5-c-nav__link--hover--Color: var(--p2-sidebar-active-fg);
+    --pf-v5-c-nav__link--focus--Color: var(--p2-sidebar-active-fg);
+    --pf-v5-c-nav__link--active--Color: var(--p2-sidebar-active-fg);
+    --pf-v5-c-nav__link--m-current--Color: var(--p2-sidebar-active-fg);
+    --pf-v5-c-nav__link--hover--BackgroundColor: var(--p2-sidebar-hover);
+    --pf-v5-c-nav__link--focus--BackgroundColor: var(--p2-sidebar-hover);
+    --pf-v5-c-nav__link--active--BackgroundColor: var(--p2-sidebar-active-bg);
+    --pf-v5-c-nav__link--m-current--BackgroundColor: var(--p2-sidebar-active-bg);
+    --pf-v5-c-nav__item--m-current--not--m-expanded__link--BackgroundColor: var(--p2-sidebar-active-bg);
+    --pf-v5-c-nav__section-title--Color: var(--p2-sidebar-muted);
+    --pf-v5-c-nav__item--before--BorderColor: transparent;
+    --pf-v5-c-nav__link--before--BorderColor: transparent;
+    --pf-v5-c-nav__link--after--BorderColor: transparent;
+    --pf-v5-c-nav__link--m-current--after--BorderColor: transparent;
+    --pf-v5-c-nav__link--hover--after--BorderColor: transparent;
+    --pf-v5-c-nav__link--focus--after--BorderColor: transparent;
+    --pf-v5-c-nav__link--active--after--BorderColor: transparent;
+    --pf-v5-global--Color--100: var(--p2-sidebar-fg);
+    --pf-v5-global--Color--200: var(--p2-sidebar-muted);
+    background-color: var(--p2-sidebar-bg);
+    color: var(--p2-sidebar-fg);
+    border-right: 1px solid var(--p2-sidebar-border);
+  }
+
+  & .pf-v5-c-page__sidebar .pf-v5-c-nav {
+    --pf-v5-c-nav--BackgroundColor: transparent;
+    background-color: transparent;
+    padding-inline: 10px;
+    padding-block: 6px 16px;
+  }
+
+  & .pf-v5-c-page__sidebar .pf-v5-c-nav__link {
+    color: var(--p2-sidebar-fg);
+    border-radius: var(--p2-radius);
+    padding-block: var(--p2-nav-py);
+    padding-inline: 12px;
+    font-size: var(--p2-fs);
+    font-weight: 450;
+    margin-block: 1px;
+    background-color: transparent;
+    transition: background-color 80ms ease, color 80ms ease;
+  }
+  & .pf-v5-c-page__sidebar .pf-v5-c-nav__link::before,
+  & .pf-v5-c-page__sidebar .pf-v5-c-nav__link::after,
+  & .pf-v5-c-page__sidebar .pf-v5-c-nav__item::before,
+  & .pf-v5-c-page__sidebar .pf-v5-c-nav__section::before {
+    border: 0;
+    display: none;
+  }
+  & .pf-v5-c-page__sidebar .pf-v5-c-nav__link:hover {
+    background-color: var(--p2-sidebar-hover);
+    color: var(--p2-sidebar-active-fg);
+  }
+  & .pf-v5-c-page__sidebar .pf-v5-c-nav__link.pf-m-current,
+  & .pf-v5-c-page__sidebar .pf-v5-c-nav__link.active {
+    background-color: var(--p2-sidebar-active-bg);
+    color: var(--p2-sidebar-active-fg);
+    font-weight: var(--p2-nav-active-weight);
+  }
+  & .pf-v5-c-page__sidebar .pf-v5-c-nav__section {
+    margin-top: 18px;
+  }
+  & .pf-v5-c-page__sidebar .pf-v5-c-nav__section-title {
+    color: var(--p2-sidebar-muted);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    padding-inline: 12px;
+    padding-block: 0 6px;
+    border: 0;
+  }
+  /* "Keycloak · Current realm" strip at the top of the nav */
+  & .pf-v5-c-page__sidebar .pf-v5-c-nav > .pf-v5-c-nav__section-title:first-child,
+  & .pf-v5-c-page__sidebar .pf-v5-c-nav > h2.pf-v5-c-nav__section-title {
+    color: var(--p2-sidebar-fg);
+    font-size: var(--p2-fs);
+    font-weight: 600;
+    padding: 10px 12px;
+    margin: 0 0 4px;
+    border-bottom: 1px solid var(--p2-sidebar-border);
+  }
+  & .keycloak__page_nav__nav .pf-v5-c-label,
+  & .keycloak__page_nav__nav .pf-v5-c-label.pf-m-blue {
+    --pf-v5-c-label--BackgroundColor: var(--p2-sidebar-hover);
+    --pf-v5-c-label--m-blue--Color: var(--p2-sidebar-muted);
+    --pf-v5-c-label__content--Color: var(--p2-sidebar-muted);
+    --pf-v5-c-label__content--before--BorderColor: var(--p2-sidebar-border);
+    font-weight: 500;
+    font-size: 11px;
+    color: var(--p2-sidebar-muted);
+    border-color: var(--p2-sidebar-border);
+  }
+  & .keycloak__page_nav__nav .pf-v5-c-label.pf-m-blue .pf-v5-c-label__content {
+    color: var(--p2-sidebar-muted);
+  }
+
+  /* --- Page headers, breadcrumbs ---------------------------------------- */
+
+  & .pf-v5-c-breadcrumb {
+    --pf-v5-c-breadcrumb__item--FontSize: var(--p2-fs-sm);
+    --pf-v5-c-breadcrumb__link--Color: var(--p2-fg-muted);
+    --pf-v5-c-breadcrumb__item-divider--Color: var(--p2-fg-subtle);
+    font-size: var(--p2-fs-sm);
+  }
+  & .pf-v5-c-breadcrumb__link {
+    color: var(--p2-fg-muted);
+  }
+  & .pf-v5-c-breadcrumb__link:hover {
+    color: var(--p2-fg);
+  }
+
+  & .pf-v5-c-page__main-section h1,
+  & .pf-v5-c-page__main-section .pf-v5-c-title.pf-m-2xl,
+  & .pf-v5-c-page__main-section .pf-v5-c-content h1 {
+    font-size: var(--p2-title-size);
+    font-weight: var(--p2-title-weight);
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+    color: var(--p2-fg);
+  }
+  & .pf-v5-c-title,
+  & .pf-v5-c-content h2,
+  & .pf-v5-c-content h3 {
+    color: var(--p2-fg);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  & .pf-v5-c-content,
+  & .pf-v5-c-content p {
+    --pf-v5-c-content--Color: var(--p2-fg);
+    --pf-v5-c-content--FontSize: var(--p2-fs);
+  }
+  & .pf-v5-c-page__main-section .pf-v5-c-content p,
+  & .pf-v5-c-page__main-section .pf-v5-c-content small {
+    color: var(--p2-fg-muted);
+  }
+  & .keycloak__section_intro__help {
+    color: var(--p2-link);
+  }
+
+  /* --- Tabs ------------------------------------------------------------- */
+
+  & .pf-v5-c-tabs {
+    --pf-v5-c-tabs--before--BorderColor: var(--p2-border);
+    --pf-v5-c-tabs__link--Color: var(--p2-fg-muted);
+    --pf-v5-c-tabs__link--BackgroundColor: transparent;
+    --pf-v5-c-tabs--m-box__link--BackgroundColor: transparent;
+    --pf-v5-c-tabs__item--m-current__link--Color: var(--p2-fg);
+    --pf-v5-c-tabs__item--m-current__link--BackgroundColor: transparent;
+    --pf-v5-c-tabs--m-box__item--m-current__link--BackgroundColor: transparent;
+    --pf-v5-c-tabs__link--before--BorderTopColor: transparent;
+    --pf-v5-c-tabs__link--before--BorderRightColor: transparent;
+    --pf-v5-c-tabs__link--before--BorderBottomColor: transparent;
+    --pf-v5-c-tabs__link--before--BorderLeftColor: transparent;
+    --pf-v5-c-tabs__link--after--BorderColor: transparent;
+    --pf-v5-c-tabs__item--m-current__link--after--BorderColor: var(--p2-primary);
+    --pf-v5-c-tabs--m-box__item--m-current__link--after--BorderTopWidth: 0;
+    --pf-v5-c-tabs__link--after--BorderTopWidth: 0;
+    --pf-v5-c-tabs__link--after--BorderBottomWidth: 2px;
+    background-color: transparent;
+  }
+  & .pf-v5-c-tabs__link {
+    font-size: var(--p2-fs);
+    font-weight: 500;
+    color: var(--p2-fg-muted);
+    background-color: transparent;
+  }
+  & .pf-v5-c-tabs__link::before {
+    border-color: transparent;
+  }
+  & .pf-v5-c-tabs__link:hover {
+    color: var(--p2-fg);
+  }
+  & .pf-v5-c-tabs__item.pf-m-current .pf-v5-c-tabs__link {
+    color: var(--p2-fg);
+  }
+  & .pf-v5-c-tabs__item.pf-m-current .pf-v5-c-tabs__link::after {
+    border-top-width: 0;
+    border-bottom: 2px solid var(--p2-primary);
+    top: auto;
+    bottom: 0;
+  }
+  & .pf-v5-c-tabs:not(.pf-m-vertical)::before {
+    border-bottom: 1px solid var(--p2-border);
+    border-top: 0;
+  }
+
+  /* --- Toolbar ---------------------------------------------------------- */
+
+  & .pf-v5-c-toolbar {
+    --pf-v5-c-toolbar--BackgroundColor: transparent;
+    background-color: transparent;
+  }
+
+  /* --- Tables ----------------------------------------------------------- */
+
+  & .pf-v5-c-table {
+    --pf-v5-c-table--BackgroundColor: var(--p2-surface);
+    --pf-v5-c-table--BorderColor: var(--p2-border);
+    --pf-v5-c-table--cell--Color: var(--p2-fg);
+    --pf-v5-c-table--cell--FontSize: var(--p2-fs);
+    --pf-v5-c-table--cell--PaddingTop: var(--p2-row-py);
+    --pf-v5-c-table--cell--PaddingBottom: var(--p2-row-py);
+    --pf-v5-c-table--m-compact--cell--PaddingTop: calc(var(--p2-row-py) - 4px);
+    --pf-v5-c-table--m-compact--cell--PaddingBottom: calc(var(--p2-row-py) - 4px);
+    --pf-v5-c-table__tr--m-hoverable--hover--BackgroundColor: var(--p2-surface-2);
+    --pf-v5-c-table__tbody--m-selected--BackgroundColor: var(--p2-surface-2);
+    --pf-v5-c-table__tr--m-selected--BackgroundColor: var(--p2-surface-2);
+    background-color: var(--p2-surface);
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  & .pf-v5-c-table__thead > .pf-v5-c-table__tr > *,
+  & .pf-v5-c-table thead tr > * {
+    background-color: var(--p2-table-head-bg);
+    color: var(--p2-fg-muted);
+    font-size: var(--p2-fs-sm);
+    font-weight: 500;
+    border-bottom: 1px solid var(--p2-border);
+  }
+  & .pf-v5-c-table__tbody > .pf-v5-c-table__tr > *,
+  & .pf-v5-c-table tbody td {
+    border-bottom: 1px solid var(--p2-border);
+  }
+  & .pf-v5-c-table__thead > .pf-v5-c-table__tr::after {
+    content: "";
+    display: table-cell;
+    position: static;
+    background-color: var(--p2-table-head-bg);
+    border-bottom: 1px solid var(--p2-border);
+  }
+  & .pf-v5-c-table__tbody > .pf-v5-c-table__tr::after,
+  & .pf-v5-c-table__tbody > .pf-v5-c-table__tr:not(.pf-v5-c-table__expandable-row)::after {
+    border-bottom: 0;
+  }
+  & .pf-v5-c-table__tbody > .pf-v5-c-table__tr:hover > * {
+    background-color: var(--p2-surface-2);
+  }
+  & .pf-v5-c-table__tbody > .pf-v5-c-table__tr:last-child > * {
+    border-bottom: 0;
+  }
+  & .pf-v5-c-table a {
+    color: var(--p2-fg);
+    font-weight: 500;
+  }
+  & .pf-v5-c-table a:hover {
+    color: var(--p2-link);
+  }
+
+  /* A framed table sits in a rounded box with an inset from the page edge,
+     like the Cloudflare and WorkOS lists. */
+  & .pf-v5-c-page__main-section .pf-v5-c-table:not(.pf-m-tree-view):not(.pf-v5-c-table .pf-v5-c-table) {
+    border: var(--p2-table-frame, none);
+    border-radius: var(--p2-radius-lg);
+    overflow: clip;
+    width: calc(100% - 2 * var(--p2-table-inset, 0px));
+    margin-inline: var(--p2-table-inset, 0px);
+  }
+
+  /* --- Buttons ---------------------------------------------------------- */
+
+  & .pf-v5-c-button {
+    --pf-v5-c-button--BorderRadius: var(--p2-radius);
+    --pf-v5-c-button--after--BorderRadius: var(--p2-radius);
+    --pf-v5-c-button--PaddingTop: var(--p2-btn-py);
+    --pf-v5-c-button--PaddingBottom: var(--p2-btn-py);
+    --pf-v5-c-button--PaddingRight: 14px;
+    --pf-v5-c-button--PaddingLeft: 14px;
+    --pf-v5-c-button--FontSize: var(--p2-fs);
+    --pf-v5-c-button--FontWeight: 500;
+    --pf-v5-c-button--LineHeight: 1.45;
+    font-weight: 500;
+  }
+  & .pf-v5-c-button.pf-m-primary {
+    --pf-v5-c-button--m-primary--BackgroundColor: var(--p2-primary);
+    --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--p2-primary-hover);
+    --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--p2-primary-hover);
+    --pf-v5-c-button--m-primary--active--BackgroundColor: var(--p2-primary-hover);
+    --pf-v5-c-button--m-primary--Color: var(--p2-primary-fg, #fff);
+    --pf-v5-c-button--m-primary--hover--Color: var(--p2-primary-fg, #fff);
+    --pf-v5-c-button--m-primary--focus--Color: var(--p2-primary-fg, #fff);
+    --pf-v5-c-button--m-primary--active--Color: var(--p2-primary-fg, #fff);
+    box-shadow: 0 1px 1px rgb(0 0 0 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  }
+  & .pf-v5-c-button.pf-m-secondary,
+  & .pf-v5-c-button.pf-m-tertiary,
+  & .pf-v5-c-button.pf-m-control {
+    --pf-v5-c-button--m-secondary--Color: var(--p2-fg);
+    --pf-v5-c-button--m-secondary--hover--Color: var(--p2-fg);
+    --pf-v5-c-button--m-secondary--focus--Color: var(--p2-fg);
+    --pf-v5-c-button--m-secondary--active--Color: var(--p2-fg);
+    --pf-v5-c-button--m-secondary--BackgroundColor: var(--p2-surface);
+    --pf-v5-c-button--m-secondary--hover--BackgroundColor: var(--p2-surface-2);
+    --pf-v5-c-button--m-secondary--focus--BackgroundColor: var(--p2-surface-2);
+    --pf-v5-c-button--m-secondary--active--BackgroundColor: var(--p2-surface-3);
+    --pf-v5-c-button--m-secondary--after--BorderColor: var(--p2-border-strong);
+    --pf-v5-c-button--m-secondary--hover--after--BorderColor: var(--p2-border-strong);
+    --pf-v5-c-button--m-secondary--focus--after--BorderColor: var(--p2-border-strong);
+    --pf-v5-c-button--m-secondary--active--after--BorderColor: var(--p2-border-strong);
+    --pf-v5-c-button--m-tertiary--Color: var(--p2-fg);
+    --pf-v5-c-button--m-tertiary--hover--Color: var(--p2-fg);
+    --pf-v5-c-button--m-tertiary--after--BorderColor: var(--p2-border-strong);
+    --pf-v5-c-button--m-tertiary--hover--after--BorderColor: var(--p2-border-strong);
+    --pf-v5-c-button--m-tertiary--BackgroundColor: var(--p2-surface);
+    --pf-v5-c-button--m-tertiary--hover--BackgroundColor: var(--p2-surface-2);
+    --pf-v5-c-button--hover--after--BorderWidth: 1px;
+    --pf-v5-c-button--focus--after--BorderWidth: 1px;
+    --pf-v5-c-button--active--after--BorderWidth: 1px;
+  }
+  & .pf-v5-c-button.pf-m-link {
+    --pf-v5-c-button--m-link--Color: var(--p2-link);
+    --pf-v5-c-button--m-link--hover--Color: var(--p2-link);
+    --pf-v5-c-button--m-link--focus--Color: var(--p2-link);
+    --pf-v5-c-button--m-link--active--Color: var(--p2-link);
+    --pf-v5-c-button--m-link--BackgroundColor: transparent;
+    --pf-v5-c-button--m-link--hover--BackgroundColor: transparent;
+  }
+  & .pf-v5-c-toolbar .pf-v5-c-button.pf-m-link:not(.pf-m-inline) {
+    --pf-v5-c-button--m-link--Color: var(--p2-fg);
+    --pf-v5-c-button--m-link--hover--Color: var(--p2-fg);
+    --pf-v5-c-button--m-link--hover--BackgroundColor: var(--p2-surface-2);
+  }
+  & .pf-v5-c-button.pf-m-plain {
+    --pf-v5-c-button--m-plain--Color: var(--p2-fg-muted);
+    --pf-v5-c-button--m-plain--hover--Color: var(--p2-fg);
+    --pf-v5-c-button--m-plain--focus--Color: var(--p2-fg);
+  }
+  & .pf-v5-c-button.pf-m-danger {
+    --pf-v5-c-button--m-danger--BackgroundColor: #dc2626;
+    --pf-v5-c-button--m-danger--hover--BackgroundColor: #b91c1c;
+  }
+
+  /* --- Inputs ----------------------------------------------------------- */
+
+  & .pf-v5-c-form-control,
+  & .pf-v5-c-text-input-group,
+  & .pf-v5-c-menu-toggle:not(.pf-m-plain):not(.pf-m-primary):not(.pf-m-typeahead .pf-v5-c-menu-toggle):not(.pf-v5-c-masthead .pf-v5-c-menu-toggle) {
+    --pf-v5-c-form-control--BackgroundColor: var(--p2-input-bg);
+    --pf-v5-c-form-control--Color: var(--p2-fg);
+    --pf-v5-c-form-control--BorderRadius: var(--p2-radius);
+    --pf-v5-c-form-control--before--BorderTopColor: var(--p2-input-border);
+    --pf-v5-c-form-control--before--BorderRightColor: var(--p2-input-border);
+    --pf-v5-c-form-control--before--BorderBottomColor: var(--p2-input-border);
+    --pf-v5-c-form-control--before--BorderLeftColor: var(--p2-input-border);
+    --pf-v5-c-form-control--after--BorderBottomColor: transparent;
+    --pf-v5-c-form-control--hover--after--BorderBottomColor: transparent;
+    --pf-v5-c-form-control--focus--after--BorderBottomColor: transparent;
+    --pf-v5-c-text-input-group--BackgroundColor: var(--p2-input-bg);
+    --pf-v5-c-text-input-group__text--before--BorderColor: var(--p2-input-border);
+    --pf-v5-c-text-input-group__text--after--BorderBottomColor: transparent;
+    --pf-v5-c-text-input-group--hover__text--after--BorderBottomColor: transparent;
+    --pf-v5-c-text-input-group__text--focus-within--after--BorderBottomColor: transparent;
+    --pf-v5-c-text-input-group__text-input--BackgroundColor: transparent;
+    --pf-v5-c-text-input-group__icon--Color: var(--p2-fg-subtle);
+    --pf-v5-c-text-input-group__text-input--placeholder--Color: var(--p2-fg-subtle);
+    --pf-v5-c-menu-toggle--BackgroundColor: var(--p2-input-bg);
+    --pf-v5-c-menu-toggle--hover--BackgroundColor: var(--p2-input-bg);
+    --pf-v5-c-menu-toggle--focus--BackgroundColor: var(--p2-input-bg);
+    --pf-v5-c-menu-toggle--active--BackgroundColor: var(--p2-input-bg);
+    --pf-v5-c-menu-toggle--Color: var(--p2-fg);
+    --pf-v5-c-menu-toggle--BorderRadius: var(--p2-radius);
+    --pf-v5-c-menu-toggle--before--BorderTopColor: var(--p2-input-border);
+    --pf-v5-c-menu-toggle--before--BorderRightColor: var(--p2-input-border);
+    --pf-v5-c-menu-toggle--before--BorderBottomColor: var(--p2-input-border);
+    --pf-v5-c-menu-toggle--before--BorderLeftColor: var(--p2-input-border);
+    --pf-v5-c-menu-toggle--after--BorderBottomColor: transparent;
+    --pf-v5-c-menu-toggle--hover--after--BorderBottomColor: transparent;
+    --pf-v5-c-menu-toggle--focus--after--BorderBottomColor: transparent;
+    --pf-v5-c-menu-toggle--active--after--BorderBottomColor: transparent;
+    --pf-v5-c-menu-toggle__toggle-icon--Color: var(--p2-fg-muted);
+    border-radius: var(--p2-radius);
+    color: var(--p2-fg);
+  }
+  & .pf-v5-c-text-input-group {
+    border: 1px solid var(--p2-input-border);
+    background-color: var(--p2-input-bg);
+  }
+  & .pf-v5-c-text-input-group__text::before,
+  & .pf-v5-c-text-input-group__text::after {
+    border-width: 0;
+  }
+  & .pf-v5-c-text-input-group:focus-within {
+    border-color: var(--p2-primary);
+  }
+  & .pf-v5-c-form-control::before,
+  & .pf-v5-c-text-input-group__text::before,
+  & .pf-v5-c-menu-toggle:not(.pf-m-plain):not(.pf-m-primary)::before {
+    border-radius: var(--p2-radius);
+  }
+  & .pf-v5-c-form-control:focus-within,
+  & .pf-v5-c-text-input-group:focus-within,
+  & .pf-v5-c-menu-toggle:not(.pf-m-plain):not(.pf-m-primary):focus-visible,
+  & .pf-v5-c-menu-toggle.pf-m-expanded:not(.pf-m-plain):not(.pf-m-primary) {
+    --pf-v5-c-form-control--before--BorderTopColor: var(--p2-primary);
+    --pf-v5-c-form-control--before--BorderRightColor: var(--p2-primary);
+    --pf-v5-c-form-control--before--BorderBottomColor: var(--p2-primary);
+    --pf-v5-c-form-control--before--BorderLeftColor: var(--p2-primary);
+    --pf-v5-c-text-input-group__text--before--BorderColor: var(--p2-primary);
+    --pf-v5-c-menu-toggle--before--BorderTopColor: var(--p2-primary);
+    --pf-v5-c-menu-toggle--before--BorderRightColor: var(--p2-primary);
+    --pf-v5-c-menu-toggle--before--BorderBottomColor: var(--p2-primary);
+    --pf-v5-c-menu-toggle--before--BorderLeftColor: var(--p2-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--p2-primary) 22%, transparent);
+    outline: none;
+  }
+  /* Filter toolbars put a toggle and an input side by side; give the group
+     one border rather than two halves. */
+  & .pf-v5-c-input-group {
+    border-radius: var(--p2-radius);
+  }
+  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:last-child) .pf-v5-c-menu-toggle,
+  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:last-child) .pf-v5-c-form-control,
+  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:last-child) .pf-v5-c-text-input-group {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:first-child) .pf-v5-c-menu-toggle,
+  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:first-child) .pf-v5-c-form-control,
+  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:first-child) .pf-v5-c-text-input-group,
+  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:first-child) .pf-v5-c-button {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+
+  & .pf-v5-c-form__label {
+    --pf-v5-c-form__label--Color: var(--p2-fg);
+    --pf-v5-c-form__label--FontSize: var(--p2-fs);
+    font-weight: 500;
+  }
+  & .pf-v5-c-form__helper-text,
+  & .pf-v5-c-helper-text {
+    --pf-v5-c-helper-text__item--Color: var(--p2-fg-muted);
+    color: var(--p2-fg-muted);
+  }
+
+  & .pf-v5-c-switch {
+    --pf-v5-c-switch__input--checked__toggle--BackgroundColor: var(--p2-primary);
+    --pf-v5-c-switch__toggle--BackgroundColor: var(--p2-border-strong);
+    --pf-v5-c-switch__label--Color: var(--p2-fg-muted);
+    --pf-v5-c-switch__input--checked__label--Color: var(--p2-fg);
+    --pf-v5-c-switch__input--not-checked__label--Color: var(--p2-fg-muted);
+    --pf-v5-c-switch__input--focus__toggle--OutlineColor: var(--p2-primary);
+  }
+  & input[type="checkbox"],
+  & input[type="radio"] {
+    accent-color: var(--p2-primary);
+  }
+
+  /* --- Cards, panels, menus, modals ------------------------------------- */
+
+  & .pf-v5-c-card {
+    --pf-v5-c-card--BackgroundColor: var(--p2-surface);
+    --pf-v5-c-card--BoxShadow: var(--p2-shadow-card);
+    background-color: var(--p2-surface);
+    color: var(--p2-fg);
+    border: 1px solid var(--p2-border);
+    border-radius: var(--p2-radius-lg);
+    box-shadow: var(--p2-shadow-card);
+  }
+  & .pf-v5-c-card.pf-m-plain {
+    border: 0;
+    box-shadow: none;
+  }
+  & .pf-v5-c-card__title,
+  & .pf-v5-c-card__title-text {
+    font-weight: 600;
+    color: var(--p2-fg);
+  }
+
+  & .pf-v5-c-menu,
+  & .pf-v5-c-dropdown__menu,
+  & .pf-v5-c-select__menu,
+  & .pf-v5-c-popover__content {
+    --pf-v5-c-menu--BackgroundColor: var(--p2-surface);
+    --pf-v5-c-menu--BoxShadow: var(--p2-shadow-pop);
+    --pf-v5-c-menu__item--hover--BackgroundColor: var(--p2-surface-2);
+    --pf-v5-c-menu__list-item--hover--BackgroundColor: var(--p2-surface-2);
+    --pf-v5-c-menu__item--Color: var(--p2-fg);
+    --pf-v5-c-menu__item-description--Color: var(--p2-fg-muted);
+    --pf-v5-c-popover__content--BackgroundColor: var(--p2-surface);
+    background-color: var(--p2-surface);
+    color: var(--p2-fg);
+    border: 1px solid var(--p2-border);
+    border-radius: var(--p2-radius-lg);
+    box-shadow: var(--p2-shadow-pop);
+  }
+  & .pf-v5-c-menu__list {
+    padding: 4px;
+  }
+  & .pf-v5-c-menu__item {
+    border-radius: calc(var(--p2-radius) - 2px);
+  }
+
+  & .pf-v5-c-modal-box {
+    --pf-v5-c-modal-box--BackgroundColor: var(--p2-surface);
+    --pf-v5-c-modal-box--BoxShadow: var(--p2-shadow-pop);
+    background-color: var(--p2-surface);
+    color: var(--p2-fg);
+    border: 1px solid var(--p2-border);
+    border-radius: var(--p2-radius-lg);
+  }
+  & .pf-v5-c-backdrop {
+    --pf-v5-c-backdrop--BackgroundColor: rgb(0 0 0 / 0.45);
+    backdrop-filter: blur(2px);
+  }
+
+  & .pf-v5-c-label {
+    --pf-v5-c-label--BorderRadius: 999px;
+    font-weight: 500;
+  }
+
+  & .pf-v5-c-expandable-section__toggle,
+  & .pf-v5-c-jump-links__link {
+    color: var(--p2-fg-muted);
+  }
+  & .pf-v5-c-jump-links__item.pf-m-current .pf-v5-c-jump-links__link {
+    --pf-v5-c-jump-links__item--m-current__link--before--BorderColor: var(--p2-primary);
+    color: var(--p2-fg);
+  }
+
+  & .pf-v5-c-pagination,
+  & .pf-v5-c-pagination.pf-m-bottom,
+  & .pf-v5-c-toolbar .pf-v5-c-pagination {
+    --pf-v5-c-pagination--m-bottom--BackgroundColor: transparent;
+    --pf-v5-c-pagination--m-bottom--BoxShadow: none;
+    background-color: transparent;
+    box-shadow: none;
+    --pf-v5-c-pagination__nav-control--c-button--Color: var(--p2-fg-muted);
+    color: var(--p2-fg-muted);
+  }
+
+  & .pf-v5-c-empty-state__title-text,
+  & .pf-v5-c-empty-state .pf-v5-c-title {
+    color: var(--p2-fg);
+  }
+  & .pf-v5-c-empty-state__body {
+    color: var(--p2-fg-muted);
+  }
+
+  & .keycloak__form_actions {
+    background-color: var(--p2-app-bg);
+    border-top-color: var(--p2-border);
+  }
+
+  & code,
+  & kbd,
+  & pre,
+  & div.w-tc-editor {
+    font-family: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+}
+
+/* Light mastheads: swap the white Phase Two wordmark for the ink version.
+   Only the bundled logo is swapped; a realm's custom logo is left alone. */
+:root[data-p2-style]:not([data-p2-style="classic"]):not(.pf-v5-theme-dark):not([data-p2-sidebar="contrast"])
+  img.keycloak__pageheader_brand[src*="/assets/logo-"] {
+  content: url("./assets/logo-ink.svg");
+}
+
+/* --- Per-style structural accents ---------------------------------------- */
+
+/* Edge: tables and cards inset from the page edge; segmented tabs. */
+:root[data-p2-style="edge"] {
+  --p2-table-inset: var(--pf-v5-global--spacer--lg);
+}
+:root[data-p2-style="edge"] .pf-v5-c-tabs:not(.pf-m-vertical) {
+  width: fit-content;
+  max-width: 100%;
+  margin: 4px var(--pf-v5-global--spacer--lg) 8px;
+  padding: 3px;
+  border: 1px solid var(--p2-border);
+  border-radius: calc(var(--p2-radius) + 3px);
+  background-color: var(--p2-surface);
+}
+:root[data-p2-style="edge"] .pf-v5-c-tabs:not(.pf-m-vertical)::before {
+  border: 0;
+}
+:root[data-p2-style="edge"] .pf-v5-c-tabs:not(.pf-m-vertical) .pf-v5-c-tabs__link {
+  border-radius: var(--p2-radius);
+  padding-block: 5px;
+  padding-inline: 12px;
+}
+:root[data-p2-style="edge"] .pf-v5-c-tabs:not(.pf-m-vertical) .pf-v5-c-tabs__item.pf-m-current .pf-v5-c-tabs__link {
+  background-color: var(--p2-surface-3);
+  box-shadow: inset 0 0 0 1px var(--p2-border-strong);
+}
+:root[data-p2-style="edge"] .pf-v5-c-tabs:not(.pf-m-vertical) .pf-v5-c-tabs__item.pf-m-current .pf-v5-c-tabs__link::after {
+  border: 0;
+}
+:root[data-p2-style="edge"] .pf-v5-c-tabs:not(.pf-m-vertical) .pf-v5-c-tabs__scroll-button {
+  border-radius: var(--p2-radius);
+  background-color: transparent;
+}
+
+/* Ledger: active tab and tab text in the accent, like Stripe's previews. */
+:root[data-p2-style="ledger"] .pf-v5-c-tabs__item.pf-m-current .pf-v5-c-tabs__link {
+  color: var(--p2-link);
+  font-weight: 600;
+}
+:root[data-p2-style="ledger"] .pf-v5-c-table__thead .pf-v5-c-table__th,
+:root[data-p2-style="ledger"] .pf-v5-c-table thead th {
+  color: var(--p2-fg);
+  font-weight: 600;
+}
+
+/* Vault: framed table inset, accent underline on tabs. */
+:root[data-p2-style="vault"] {
+  --p2-table-inset: var(--pf-v5-global--spacer--lg);
+}
+:root[data-p2-style="vault"] .pf-v5-c-table__thead .pf-v5-c-table__th,
+:root[data-p2-style="vault"] .pf-v5-c-table thead th {
+  color: var(--p2-fg);
+}

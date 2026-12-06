@@ -54,6 +54,14 @@ build_jar() {
   [[ -n "$(find_jar)" ]] || die "build finished but no target/keycloak-themes-*-SNAPSHOT.jar was found"
 }
 
+# Keycloak runs from a copy of the jar, never from target/ directly: a Maven
+# build rewrites target/*.jar in place, and a running Keycloak reading it
+# fails with "ZipFile invalid LOC header" and serves a blank console.
+stage_jar() {
+  mkdir -p "$STATE_DIR"
+  cp "$(find_jar)" "$STATE_DIR/keycloak-themes.jar"
+}
+
 scheme() { [[ "$HOST" == localhost ]] && echo http || echo https; }
 base_url() { echo "$(scheme)://$HOST:$PORT/auth"; }
 
@@ -92,8 +100,7 @@ up() {
     die "container $CONTAINER already exists; use 'rebuild' to pick up changes or 'down' first"
   fi
   build_jar
-  local jar
-  jar="$(find_jar)"
+  stage_jar
 
   log "Building the Keycloak image"
   docker build -q -f "$DOCKER_DIR/Dockerfile" -t "$IMAGE" "$REPO_ROOT" >/dev/null
@@ -117,14 +124,14 @@ up() {
   fi
 
   log "Starting Keycloak ($CONTAINER)"
-  # The jar is bind-mounted over the one baked into the image, so 'rebuild'
-  # only needs to rebuild it and restart the container.
+  # The staged jar is bind-mounted over the one baked into the image, so
+  # 'rebuild' only needs to swap it while the container is stopped.
   docker run -d --name "$CONTAINER" "${publish[@]}" \
     -e KC_BOOTSTRAP_ADMIN_USERNAME=temp-admin \
     -e KC_BOOTSTRAP_ADMIN_PASSWORD="$(cat "$STATE_DIR/bootstrap-password")" \
     -e KC_HTTP_RELATIVE_PATH=/auth \
     -v "$DOCKER_DIR/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro" \
-    -v "$jar:/opt/keycloak/providers/keycloak-themes-dev.jar:ro" \
+    -v "$STATE_DIR/keycloak-themes.jar:/opt/keycloak/providers/keycloak-themes-dev.jar:ro" \
     ${tls_mount[@]+"${tls_mount[@]}"} \
     "$IMAGE" start-dev --import-realm \
     --hostname="$(base_url)" \
@@ -155,7 +162,9 @@ rebuild() {
   docker inspect "$CONTAINER" >/dev/null 2>&1 || die "no $CONTAINER container; run 'up' first"
   build_jar
   log "Restarting Keycloak"
-  docker restart "$CONTAINER" >/dev/null
+  docker stop "$CONTAINER" >/dev/null
+  stage_jar
+  docker start "$CONTAINER" >/dev/null
   wait_ready
   echo "Rebuilt. Reload $(base_url)/admin/master/console/"
 }

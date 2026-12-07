@@ -1,7 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
 import { Alert, Button } from "@patternfly/react-core";
 import { CopyIcon, PencilAltIcon } from "@patternfly/react-icons";
-import CodeEditor from "../../components/form/CodeEditor";
 import type { YamlResult } from "./model";
 
 interface Props {
@@ -14,6 +19,8 @@ interface Props {
   onApply: (yaml: string) => void;
   onCopy: () => void;
   onEditingChange?: (editing: boolean) => void;
+  /** Pointer down on the pane's left edge, to resize it. */
+  onResizeStart?: (e: PointerEvent) => void;
 }
 
 type Tok = { t: string; c?: string };
@@ -82,6 +89,17 @@ export function YamlPane(props: Props) {
 
   return (
     <aside className="wfb-yaml" data-testid="wfb-yaml-pane">
+      {props.onResizeStart && (
+        <div
+          className="wfb-yaml-resizer"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize the YAML pane"
+          title="Drag to resize"
+          data-testid="wfb-yaml-resizer"
+          onPointerDown={props.onResizeStart}
+        />
+      )}
       <div className="wfb-pane-head">
         <strong>Workflow definition (YAML)</strong>
         <div className="wfb-pane-actions">
@@ -155,14 +173,7 @@ export function YamlPane(props: Props) {
               data-testid="wfb-yaml-error"
             />
           )}
-          <CodeEditor
-            id="wfb-yaml-editor"
-            data-testid="wfb-yaml-editor"
-            value={draft}
-            onChange={(v: string) => setDraft(v)}
-            language="yaml"
-            height={420}
-          />
+          <YamlEditor value={draft} onChange={setDraft} />
         </div>
       ) : (
         <div
@@ -240,6 +251,60 @@ export function YamlPane(props: Props) {
         </ul>
       </div>
     </aside>
+  );
+}
+
+/**
+ * A plain textarea over the same highlighter the read-only view uses, so the text stays at full
+ * contrast in light and dark mode. Paste works as in any textarea; Tab indents by two spaces.
+ */
+function YamlEditor(props: { value: string; onChange: (v: string) => void }) {
+  const lines = highlightLines(props.value);
+  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key !== "Tab" || e.shiftKey) return;
+    e.preventDefault();
+    const el = e.currentTarget;
+    const { selectionStart: a, selectionEnd: b, value } = el;
+    const next = value.slice(0, a) + "  " + value.slice(b);
+    props.onChange(next);
+    requestAnimationFrame(() => el.setSelectionRange(a + 2, a + 2));
+  };
+  return (
+    <div className="wfb-editor">
+      <pre className="wfb-editor-hl" aria-hidden="true">
+        {lines.map((toks, i) => (
+          <span key={i}>
+            {toks.map((t, j) =>
+              t.c ? (
+                <span key={j} className={`wfb-tk-${t.c}`}>
+                  {t.t}
+                </span>
+              ) : (
+                t.t
+              ),
+            )}
+            {"\n"}
+          </span>
+        ))}
+        {/* keeps the overlay as tall as the textarea when the text ends in a newline */}
+        {" "}
+      </pre>
+      <textarea
+        id="wfb-yaml-editor"
+        data-testid="wfb-yaml-editor"
+        aria-label="Workflow YAML"
+        className="wfb-editor-input"
+        spellCheck={false}
+        autoCapitalize="off"
+        autoComplete="off"
+        autoCorrect="off"
+        placeholder="Paste or type a workflow definition"
+        value={props.value}
+        onChange={(e) => props.onChange(e.target.value)}
+        onKeyDown={onKeyDown}
+        autoFocus
+      />
+    </div>
   );
 }
 

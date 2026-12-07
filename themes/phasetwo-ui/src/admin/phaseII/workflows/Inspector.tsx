@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import {
   Button,
   Checkbox,
@@ -12,12 +12,16 @@ import {
   TextArea,
   TextInput,
   ToggleGroup,
+  Tooltip,
   ToggleGroupItem,
 } from "@patternfly/react-core";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
+  CompressIcon,
+  ExpandIcon,
   MinusCircleIcon,
+  OutlinedQuestionCircleIcon,
   PlusCircleIcon,
   TimesIcon,
   TrashIcon,
@@ -55,6 +59,9 @@ interface Props {
   onDelete: () => void;
   onMove: (dir: -1 | 1) => void;
   onClose: () => void;
+  expanded: boolean;
+  onToggleExpanded: () => void;
+  style?: CSSProperties;
 }
 
 const fieldId = (s: string) => `wfb-field-${s.replace(/[^a-zA-Z0-9-]/g, "_")}`;
@@ -68,16 +75,30 @@ function Field(props: {
   children: ReactNode;
 }) {
   return (
-    <FormGroup label={props.label} isRequired={props.required} fieldId={props.id}>
+    <FormGroup
+      label={props.label}
+      isRequired={props.required}
+      fieldId={props.id}
+      labelIcon={
+        props.help ? (
+          <Tooltip content={props.help}>
+            <button
+              type="button"
+              aria-label={`More about ${props.label}`}
+              className="pf-v5-c-form__group-label-help wfb-field-help"
+              onClick={(e) => e.preventDefault()}
+            >
+              <OutlinedQuestionCircleIcon />
+            </button>
+          </Tooltip>
+        ) : undefined
+      }
+    >
       {props.children}
-      {(props.help || props.error) && (
+      {props.error && (
         <FormHelperText>
           <HelperText>
-            {props.error ? (
-              <HelperTextItem variant="error">{props.error}</HelperTextItem>
-            ) : (
-              <HelperTextItem>{props.help}</HelperTextItem>
-            )}
+            <HelperTextItem variant="error">{props.error}</HelperTextItem>
           </HelperText>
         </FormHelperText>
       )}
@@ -632,15 +653,30 @@ export function Inspector(props: Props) {
   const d = node.data;
   const set = (p: Partial<AnyData>) => onChange({ ...d, ...p } as AnyData);
   return (
-    <div className="wfb-inspector" data-testid="wfb-inspector">
+    <div
+      className={`wfb-inspector ${props.expanded ? "is-expanded" : ""}`}
+      data-testid="wfb-inspector"
+      style={props.style}
+    >
       <div className="wfb-inspector-head">
         <strong>
           {TITLES[d.kind]}
           {props.stepIndex !== undefined && <span className="wfb-muted"> · step {props.stepIndex}</span>}
         </strong>
-        <Button variant="plain" aria-label="Close" onClick={props.onClose}>
-          <TimesIcon />
-        </Button>
+        <span className="wfb-inspector-head-actions">
+          <Button
+            variant="plain"
+            aria-label={props.expanded ? "Shrink" : "Expand"}
+            title={props.expanded ? "Shrink" : "Expand"}
+            data-testid="wfb-inspector-expand"
+            onClick={props.onToggleExpanded}
+          >
+            {props.expanded ? <CompressIcon /> : <ExpandIcon />}
+          </Button>
+          <Button variant="plain" aria-label="Close" onClick={props.onClose}>
+            <TimesIcon />
+          </Button>
+        </span>
       </div>
       <div className="wfb-inspector-body pf-v5-c-form">
         {d.kind === "workflow" && <WorkflowForm d={d} set={set} />}

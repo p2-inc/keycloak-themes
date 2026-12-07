@@ -758,6 +758,8 @@ export const styleEdge = (e: Edge): Edge => ({ ...e, type: "flow" });
 // ---------- layout ----------
 
 export const NODE_WIDTH = 248;
+/** Vertical space between a block and the next one in the column. */
+export const ROW_GAP = 48;
 const ROW = 140;
 
 export function layout(nodes: WfNode[], edges: Edge[]): WfNode[] {
@@ -767,15 +769,26 @@ export function layout(nodes: WfNode[], edges: Edge[]): WfNode[] {
   top.forEach((n, i) =>
     posMap.set(n.id, { x: (i - (top.length - 1) / 2) * (NODE_WIDTH + 24), y: 0 }),
   );
-  let y = top.length ? ROW : 0;
+  // Space the column by each block's rendered height when React Flow has measured it, so tall
+  // blocks (a step with a long message) never overlap the next one.
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const advance = (id: string | undefined) => {
+    const h = id ? byId.get(id)?.height : undefined;
+    return h ? Math.max(ROW, h + ROW_GAP) : ROW;
+  };
+  const topH = Math.max(0, ...top.map((n) => byId.get(n.id)?.height ?? 0));
+  let y = top.length ? (topH ? Math.max(ROW, topH + ROW_GAP) : ROW) : 0;
   posMap.set(WORKFLOW_ID, { x: 0, y });
+  let prev: string = WORKFLOW_ID;
   if (chain.condition) {
-    y += ROW;
+    y += advance(prev);
     posMap.set(chain.condition.id, { x: 0, y });
+    prev = chain.condition.id;
   }
   for (const s of chain.steps) {
-    y += ROW;
+    y += advance(prev);
     posMap.set(s.id, { x: 0, y });
+    prev = s.id;
   }
   let oy = 0;
   for (const n of nodes) {

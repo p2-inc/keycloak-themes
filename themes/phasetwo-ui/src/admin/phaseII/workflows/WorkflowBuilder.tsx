@@ -5,7 +5,9 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type DragEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
 import ReactFlow, {
@@ -13,6 +15,9 @@ import ReactFlow, {
   Controls,
   MarkerType,
   MiniMap,
+  NodeToolbar,
+  Panel,
+  Position,
   ReactFlowProvider,
   useEdgesState,
   useNodesState,
@@ -23,8 +28,25 @@ import ReactFlow, {
   type NodeChange,
 } from "reactflow";
 import "reactflow/dist/style.css";
-import { Button } from "@patternfly/react-core";
-import { ExpandIcon, MagicIcon } from "@patternfly/react-icons";
+import {
+  Button,
+  Dropdown,
+  DropdownItem,
+  DropdownList,
+  MenuToggle,
+  Tooltip,
+} from "@patternfly/react-core";
+import {
+  ExpandIcon,
+  LightbulbIcon,
+  MagicIcon,
+  MinusIcon,
+  OutlinedQuestionCircleIcon,
+  PlusIcon,
+  SearchIcon,
+  TimesIcon,
+} from "@patternfly/react-icons";
+import { EXAMPLES } from "./examples";
 import type { Catalog, StepCategory } from "./catalog";
 import { Inspector, type Lookups } from "./Inspector";
 import {
@@ -72,6 +94,38 @@ export interface WorkflowBuilderProps {
 
 const marker = { type: MarkerType.ArrowClosed, width: 16, height: 16 };
 
+const INSPECTOR_WIDTH = 340;
+const INSPECTOR_WIDE = 600;
+const INSPECTOR_GAP = 16;
+const INSPECTOR_MAX_HEIGHT = 560;
+const CANVAS_PAD = 12;
+const CANVAS_PAD_TOP = 56; // clear of the floating canvas buttons
+const NODE_PEEK = 100; // how much of the selected block stays visible beside a wide inspector
+
+const YAML_WIDTH_KEY = "wfb.yamlWidth";
+const YAML_MIN = 280;
+const YAML_DEFAULT = 400;
+const MINIMAP_KEY = "wfb.minimap";
+
+function readPref(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writePref(key: string, value: string) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // preferences are a convenience; ignore blocked storage
+  }
+}
+
+const matches = (q: string, ...fields: (string | undefined)[]) =>
+  !q || fields.some((f) => f?.toLowerCase().includes(q));
+
 function Builder(props: WorkflowBuilderProps) {
   const { catalog, lookups, readOnly } = props;
   const [init] = useState(() => ({
@@ -84,6 +138,19 @@ function Builder(props: WorkflowBuilderProps) {
   const [edges, setEdges, onEdgesChangeBase] = useEdgesState(init.edges);
   const [hovered, setHovered] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [examplesOpen, setExamplesOpen] = useState(false);
+  const [inspectorWide, setInspectorWide] = useState(false);
+  const [canvasSize, setCanvasSize] = useState({ width: 900, height: 640 });
+  const [minimapOpen, setMinimapOpen] = useState(
+    () => readPref(MINIMAP_KEY) !== "closed",
+  );
+  const [yamlWidth, setYamlWidth] = useState(() => {
+    const v = Number(readPref(YAML_WIDTH_KEY));
+    return v >= YAML_MIN ? v : YAML_DEFAULT;
+  });
+  const hostRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLElement>(null);
   const rf = useReactFlow<AnyData>();
   const nodesRef = useRef(nodes);
   const edgesRef = useRef(edges);
@@ -438,8 +505,7 @@ function Builder(props: WorkflowBuilderProps) {
     }
   };
 
-  // Refit when blocks or connections are added or removed, and when the inspector opens or
-  // closes (the canvas narrows to the space beside it), but not on every edit of a field.
+  // Refit when blocks or connections are added or removed, but not on every edit of a field.
   const structure = useMemo(
     () =>
       nodes.map((n) => n.id).join(",") +
@@ -451,60 +517,231 @@ function Builder(props: WorkflowBuilderProps) {
   useEffect(() => {
     const t = fit(80);
     return () => window.clearTimeout(t);
-  }, [fit, structure, inspecting]);
+  }, [fit, structure]);
+
+  // Cards are laid out before React Flow has measured them, and grow as their fields are edited.
+  // Once heights are known, re-run the layout whenever a card in the column overlaps the next.
+  const overlapKey = useMemo(() => {
+    const col = mainColumn(gen.chain);
+    for (let i = 1; i < col.length; i++) {
+      const a = nodes.find((n) => n.id === col[i - 1]);
+      const b = nodes.find((n) => n.id === col[i]);
+      if (a?.height && b && b.position.y < a.position.y + a.height + 16)
+        return col.map((id) => nodes.find((n) => n.id === id)?.height).join(",");
+    }
+    return null;
+  }, [nodes, gen.chain]);
+  useEffect(() => {
+    if (!overlapKey) return;
+    setNodes((ns) => layout(ns, edgesRef.current));
+  }, [overlapKey, setNodes]);
+
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() =>
+      setCanvasSize({ width: el.clientWidth, height: el.clientHeight }),
+    );
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const canvasHeight = canvasSize.height;
+  // Expanded, the inspector takes what the canvas can spare, keeping a sliver of the block in view.
+  const inspectorWidth = inspectorWide
+    ? Math.max(
+        INSPECTOR_WIDTH,
+        Math.min(
+          INSPECTOR_WIDE,
+          canvasSize.width - CANVAS_PAD * 2 - INSPECTOR_GAP - NODE_PEEK,
+        ),
+      )
+    : INSPECTOR_WIDTH;
+  const inspectorHeight = Math.max(
+    240,
+    inspectorWide
+      ? canvasHeight - CANVAS_PAD - CANVAS_PAD_TOP
+      : Math.min(INSPECTOR_MAX_HEIGHT, canvasHeight - CANVAS_PAD - CANVAS_PAD_TOP),
+  );
+
+  // The inspector opens beside the selected block. Pan just enough that both stay in view.
+  const selectedId = inspecting ? selected!.id : null;
+  useEffect(() => {
+    if (!selectedId) return;
+    const t = window.setTimeout(() => {
+      const node = rf.getNode(selectedId);
+      const box = canvasRef.current?.getBoundingClientRect();
+      if (!node || !box) return;
+      const { x, y, zoom } = rf.getViewport();
+      const pad = CANVAS_PAD;
+      const padTop = CANVAS_PAD_TOP;
+      const left = node.position.x * zoom + x;
+      const top = node.position.y * zoom + y;
+      const right =
+        (node.position.x + (node.width ?? NODE_WIDTH)) * zoom +
+        x +
+        INSPECTOR_GAP +
+        inspectorWidth;
+      const height = inspectorHeight;
+      const nodeRight = left + (node.width ?? NODE_WIDTH) * zoom;
+      let dx = 0;
+      let dy = 0;
+      if (right > box.width - pad) dx = box.width - pad - right;
+      if (left + dx < pad) {
+        // Keep the whole block in view when the inspector still fits; otherwise keep a sliver.
+        const whole = pad - left;
+        dx = right + whole <= box.width - pad ? whole : Math.max(dx, pad + NODE_PEEK - nodeRight);
+      }
+      if (top + height > box.height - pad) dy = box.height - pad - (top + height);
+      if (top + dy < padTop) dy = padTop - top;
+      if (dx || dy) rf.setViewport({ x: x + dx, y: y + dy, zoom }, { duration: 200 });
+    }, 120);
+    return () => window.clearTimeout(t);
+  }, [selectedId, rf, inspectorWidth, inspectorHeight]);
+
+  const startResize = (e: ReactPointerEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = yamlWidth;
+    const host = hostRef.current?.getBoundingClientRect().width ?? 1400;
+    // leave room for the palette and a usable canvas
+    const max = Math.max(YAML_MIN, host - (readOnly ? 0 : 232) - 360);
+    let last = startW;
+    const move = (ev: PointerEvent) => {
+      last = Math.min(max, Math.max(YAML_MIN, startW - (ev.clientX - startX)));
+      setYamlWidth(last);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      document.body.classList.remove("wfb-resizing");
+      writePref(YAML_WIDTH_KEY, String(Math.round(last)));
+    };
+    document.body.classList.add("wfb-resizing");
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
+  const toggleMinimap = () =>
+    setMinimapOpen((o) => {
+      writePref(MINIMAP_KEY, o ? "closed" : "open");
+      return !o;
+    });
+
+  const q = query.trim().toLowerCase();
+  const events = catalog.events.filter((e) =>
+    matches(q, e.label, e.id, e.description),
+  );
+  const showSchedule = matches(q, "schedule", "sweep periodically");
+  const conditions = catalog.conditions.filter((c) =>
+    matches(q, c.label, c.id, c.description),
+  );
+  const stepsFor = (category: StepCategory) =>
+    catalog.steps.filter(
+      (s) => s.category === category && matches(q, s.label, s.id, s.description),
+    );
+  const nothingMatches =
+    !!q &&
+    !events.length &&
+    !showSchedule &&
+    !conditions.length &&
+    !catalog.steps.some((s) => matches(q, s.label, s.id, s.description));
 
   const highlight = hovered ?? selected?.id ?? null;
 
   return (
-    <div className="wfb-host">
+    <div className="wfb-host" ref={hostRef}>
       <div
         className={`wfb ${readOnly ? "is-readonly" : ""}`}
         data-testid="workflow-builder"
+        style={{ "--wfb-yaml-w": `${yamlWidth}px` } as CSSProperties}
       >
         {!readOnly && (
           <aside className="wfb-palette" data-testid="wfb-palette">
-            <p className="wfb-hint">
-              <strong>Click</strong> a block to add it (a step goes after the
-              selected step), or <strong>drag</strong> it onto the canvas and
-              connect it.
-            </p>
-            <PaletteSection title="Triggers">
-              {catalog.events.map((e) => (
-                <PaletteBtn
-                  key={e.id}
-                  testId={`wfb-add-event-${e.id}`}
-                  item={{ kind: "event", id: e.id }}
-                  tone="event"
-                  label={e.label}
-                  sub={e.id}
-                  title={e.description ?? e.id}
-                  onAdd={addItem}
+            <div className="wfb-palette-search">
+              <div className="wfb-search">
+                <SearchIcon className="wfb-search-icon" />
+                <input
+                  type="search"
+                  aria-label="Search blocks"
+                  placeholder="Search blocks"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+                  data-testid="wfb-palette-search"
                 />
-              ))}
-              <PaletteBtn
-                testId="wfb-add-schedule"
-                item={{ kind: "schedule" }}
-                tone="schedule"
-                label="Schedule"
-                sub="schedule: after, batch-size"
-                title="Sweep the realm periodically"
-                onAdd={addItem}
-              />
-            </PaletteSection>
-            <PaletteSection title="Conditions (if)">
-              {catalog.conditions.map((c) => (
-                <PaletteBtn
-                  key={c.id}
-                  testId={`wfb-add-condition-${c.id}`}
-                  item={{ kind: "condition", id: c.id }}
-                  tone="condition"
-                  label={c.label}
-                  sub={c.id}
-                  title={c.description ?? c.id}
-                  onAdd={addItem}
-                />
-              ))}
-            </PaletteSection>
+                {query && (
+                  <button
+                    type="button"
+                    className="wfb-search-clear"
+                    aria-label="Clear search"
+                    onClick={() => setQuery("")}
+                  >
+                    <TimesIcon />
+                  </button>
+                )}
+              </div>
+              <Tooltip
+                content={
+                  <div>
+                    <strong>Click</strong> a block to add it (a step goes after
+                    the selected step), or <strong>drag</strong> it onto the
+                    canvas and connect it.
+                  </div>
+                }
+              >
+                <Button
+                  variant="plain"
+                  size="sm"
+                  aria-label="How to add blocks"
+                  className="wfb-palette-help"
+                >
+                  <OutlinedQuestionCircleIcon />
+                </Button>
+              </Tooltip>
+            </div>
+            {(events.length > 0 || showSchedule) && (
+              <PaletteSection title="Triggers">
+                {events.map((e) => (
+                  <PaletteBtn
+                    key={e.id}
+                    testId={`wfb-add-event-${e.id}`}
+                    item={{ kind: "event", id: e.id }}
+                    tone="event"
+                    label={e.label}
+                    sub={e.id}
+                    title={e.description ?? e.id}
+                    onAdd={addItem}
+                  />
+                ))}
+                {showSchedule && (
+                  <PaletteBtn
+                    testId="wfb-add-schedule"
+                    item={{ kind: "schedule" }}
+                    tone="schedule"
+                    label="Schedule"
+                    sub="schedule: after, batch-size"
+                    title="Sweep the realm periodically"
+                    onAdd={addItem}
+                  />
+                )}
+              </PaletteSection>
+            )}
+            {conditions.length > 0 && (
+              <PaletteSection title="Conditions (if)">
+                {conditions.map((c) => (
+                  <PaletteBtn
+                    key={c.id}
+                    testId={`wfb-add-condition-${c.id}`}
+                    item={{ kind: "condition", id: c.id }}
+                    tone="condition"
+                    label={c.label}
+                    sub={c.id}
+                    title={c.description ?? c.id}
+                    onAdd={addItem}
+                  />
+                ))}
+              </PaletteSection>
+            )}
             {(
               [
                 ["user", "User steps"],
@@ -512,9 +749,7 @@ function Builder(props: WorkflowBuilderProps) {
                 ["flow", "Flow control"],
               ] as [StepCategory, string][]
             ).map(([category, title]) => {
-              const steps = catalog.steps.filter(
-                (s) => s.category === category,
-              );
+              const steps = stepsFor(category);
               if (!steps.length) return null;
               return (
                 <PaletteSection key={category} title={title}>
@@ -533,6 +768,9 @@ function Builder(props: WorkflowBuilderProps) {
                 </PaletteSection>
               );
             })}
+            {nothingMatches && (
+              <p className="wfb-hint">No blocks match "{query.trim()}".</p>
+            )}
             {catalog.source === "serverinfo" && (
               <p className="wfb-hint">
                 The workflow catalog endpoint is not available, so blocks come
@@ -543,7 +781,8 @@ function Builder(props: WorkflowBuilderProps) {
         )}
 
         <section
-          className={`wfb-canvas ${inspecting ? "has-inspector" : ""}`}
+          ref={canvasRef}
+          className="wfb-canvas"
           data-testid="wfb-canvas"
           onDragOver={(e) => e.preventDefault()}
           onDrop={onDrop}
@@ -568,7 +807,55 @@ function Builder(props: WorkflowBuilderProps) {
             >
               <Background gap={20} size={1} />
               <Controls showInteractive={false} />
-              {!inspecting && <MiniMap pannable zoomable nodeStrokeWidth={2} />}
+              <Panel position="bottom-right" className="wfb-minimap-panel">
+                {minimapOpen && (
+                  <MiniMap
+                    pannable
+                    zoomable
+                    nodeBorderRadius={6}
+                    nodeClassName={(n) => `wfb-mm-${n.type ?? "step"}`}
+                    maskColor="transparent"
+                  />
+                )}
+                <button
+                  type="button"
+                  className={`wfb-minimap-toggle ${minimapOpen ? "is-open" : ""}`}
+                  aria-label={minimapOpen ? "Hide minimap" : "Show minimap"}
+                  title={minimapOpen ? "Hide minimap" : "Show minimap"}
+                  data-testid="wfb-minimap-toggle"
+                  onClick={toggleMinimap}
+                >
+                  {minimapOpen ? <MinusIcon /> : <PlusIcon />}
+                </button>
+              </Panel>
+              {selected && !readOnly && (
+                <NodeToolbar
+                  nodeId={selected.id}
+                  isVisible
+                  position={Position.Right}
+                  align="start"
+                  offset={INSPECTOR_GAP}
+                  className="wfb-inspector-toolbar nodrag nopan nowheel"
+                >
+                  <Inspector
+                    key={selected.id}
+                    expanded={inspectorWide}
+                    onToggleExpanded={() => setInspectorWide((w) => !w)}
+                    style={{ width: inspectorWidth, maxHeight: inspectorHeight }}
+                    node={selected}
+                    catalog={catalog}
+                    lookups={lookups}
+                    stepIndex={ctx.stepIndex.get(selected.id)}
+                    stepCount={gen.chain.steps.length}
+                    onChange={(d) => updateData(selected.id, d)}
+                    onDelete={() => deleteNodes([selected.id])}
+                    onMove={(dir) => moveStep(selected.id, dir)}
+                    onClose={() =>
+                      setNodes((ns) => ns.map((n) => ({ ...n, selected: false })))
+                    }
+                  />
+                </NodeToolbar>
+              )}
             </ReactFlow>
           </CanvasContext.Provider>
           <div className="wfb-canvas-tools">
@@ -593,21 +880,47 @@ function Builder(props: WorkflowBuilderProps) {
               Fit
             </Button>
           </div>
-          {selected && !readOnly && (
-            <Inspector
-              key={selected.id}
-              node={selected}
-              catalog={catalog}
-              lookups={lookups}
-              stepIndex={ctx.stepIndex.get(selected.id)}
-              stepCount={gen.chain.steps.length}
-              onChange={(d) => updateData(selected.id, d)}
-              onDelete={() => deleteNodes([selected.id])}
-              onMove={(dir) => moveStep(selected.id, dir)}
-              onClose={() =>
-                setNodes((ns) => ns.map((n) => ({ ...n, selected: false })))
-              }
-            />
+          {!readOnly && (
+            <div className="wfb-canvas-tools is-right">
+              <Dropdown
+                isOpen={examplesOpen}
+                onOpenChange={setExamplesOpen}
+                onSelect={() => setExamplesOpen(false)}
+                popperProps={{ position: "right" }}
+                toggle={(ref) => (
+                  <MenuToggle
+                    ref={ref}
+                    variant="secondary"
+                    className="wfb-examples-toggle"
+                    icon={<LightbulbIcon />}
+                    isExpanded={examplesOpen}
+                    onClick={() => setExamplesOpen((o) => !o)}
+                    data-testid="wfb-examples"
+                  >
+                    Examples
+                  </MenuToggle>
+                )}
+              >
+                <DropdownList className="wfb-examples-list">
+                  {EXAMPLES.map((ex) => (
+                    <DropdownItem
+                      key={ex.title}
+                      description={ex.description}
+                      onClick={() => {
+                        try {
+                          loadYaml(ex.yaml);
+                          flash(`Loaded "${ex.title}". It replaces the canvas.`);
+                        } catch (err) {
+                          flash((err as Error).message);
+                        }
+                      }}
+                    >
+                      {ex.title}
+                    </DropdownItem>
+                  ))}
+                </DropdownList>
+              </Dropdown>
+            </div>
           )}
           {toast && <div className="wfb-toast">{toast}</div>}
         </section>
@@ -623,6 +936,7 @@ function Builder(props: WorkflowBuilderProps) {
             flash("Canvas rebuilt from the YAML");
           }}
           onCopy={copy}
+          onResizeStart={startResize}
         />
       </div>
     </div>

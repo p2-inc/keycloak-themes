@@ -30,6 +30,7 @@ import { joinPath } from "./utils/joinPath";
 import { useIsFeatureDisabled, Feature } from "./utils/useIsFeatureEnabled";
 import useToggle from "./utils/useToggle";
 import { MastheadStats } from "./phaseII/dashboard/MastheadStats";
+import { QuickFind } from "./phaseII/quick-find/QuickFind";
 
 const ManageAccountDropdownItem = () => {
   const { keycloak } = useEnvironment();
@@ -143,6 +144,9 @@ export const Header = () => {
       dropdownItems={userDropdownItems(isMasterRealm, isManager)}
       kebabDropdownItems={kebabDropdownItems(isMasterRealm, isManager)}
       toolbarItems={[
+        <ToolbarItem key="quick-find">
+          <QuickFind />
+        </ToolbarItem>,
         <ToolbarItem
           key="help"
           visibility={{ default: "hidden", md: "visible" }}

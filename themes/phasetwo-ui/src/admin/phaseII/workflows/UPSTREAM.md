@@ -29,13 +29,15 @@ The admin console bundle gains `reactflow` (with `@reactflow/*`). Upstream maint
 
 ### 4. Translations
 
-Done in this theme: every builder string and every catalog label, description and parameter help text is a message key in `src/admin/i18n/messages_en_override.properties` (`wfb*`). Other locales fall back to English until translated. Upstream, these keys would move to `js/apps/admin-ui/maven-resources/theme/keycloak.v2/admin/messages/messages_en.properties`, and catalog text would come from the providers' own message keys.
+Done in this theme: every builder string and every catalog label, description and parameter help text is a message key (`wfb*`) in `src/admin/i18n/messages_en_override.properties`, translated into every locale that has an override file. Locales without one (hy, id, sv, uk, vi) fall back to English. Upstream, these keys would move to `js/apps/admin-ui/maven-resources/theme/keycloak.v2/admin/messages/messages_en.properties`, and catalog text would come from the providers' own message keys.
 
 ## Runtime features we looked at
 
 Research against the Keycloak source (Aug 2026) and a 26.8.2 server.
 
-### Dry run against a user: feasible as an extension (about 1–2 days)
+**Status (2026-12-07): maybe, not planned.** The dry run and the in-flight list below were reviewed after #141 and parked. Revisit when a customer asks to test a workflow before enabling it, or to see who is mid-workflow.
+
+### Dry run against a user (maybe): feasible as an extension (about 1–2 days)
 
 No API evaluates a workflow without running it. `POST /workflows/{id}/activate/{type}/{resourceId}` checks `if:` and then really runs or schedules it.
 
@@ -46,7 +48,7 @@ The pieces are public, so an `AdminRealmResourceProvider` in this JAR can do it:
 - The projected schedule ("which step runs when") is the same arithmetic as `DefaultWorkflowProvider.getScheduledWorkflowsByResource`.
 - The four built-in conditions are read-only. The one side effect is that `getUserById` can import a user from LDAP federation.
 
-### Who is in a workflow right now: partly exposed; feasible as an extension
+### Who is in a workflow right now (maybe): partly exposed; feasible as an extension
 
 Keycloak stores one row per resource per workflow in `WORKFLOW_STATE` (`EXECUTION_ID`, `RESOURCE_ID`, `WORKFLOW_ID`, `SCHEDULED_STEP_ID`, `SCHEDULED_STEP_TIMESTAMP`), deleted when the run completes. The admin API only answers per resource: `GET /workflows/scheduled/{resourceId}` returns each step as COMPLETED or PENDING with a projected `scheduled-at`.
 

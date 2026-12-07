@@ -12,6 +12,7 @@ import { useNavigate } from "react-router-dom";
 import { useAlerts, useEnvironment } from "@/shared/keycloak-ui-shared";
 import { useAdminClient } from "../../admin-client";
 import { useAccess } from "../../context/access/Access";
+import { useWhoAmI } from "../../context/whoami/WhoAmI";
 import { useRealm } from "../../context/realm-context/RealmContext";
 import type { Environment } from "../../environment-types";
 import { routes } from "../../routes";
@@ -34,7 +35,7 @@ import {
 } from "./realm-index";
 import { rankItems } from "./score";
 import { buildStaticItems } from "./static-index";
-import { SECTION_BADGE, type QuickFindItem } from "./types";
+import { SECTION_BADGE, type QuickFindItem, type Section } from "./types";
 
 import "./quick-find.css";
 
@@ -68,30 +69,52 @@ const isEditable = (target: EventTarget | null) => {
   );
 };
 
-/* ---- recents (per viewer, per realm; a convenience, so failures are fine) */
+/* ---- recents -------------------------------------------------------------
+ * A per-browser convenience, so storage failures are ignored. Keyed by the
+ * signed-in admin as well as the realm, so another admin on the same browser
+ * never sees them. Users are never stored (names and emails stay out of
+ * browser storage), and every recent row is re-checked against what the
+ * admin can see now before it is shown.
+ */
 
-const recentKey = (realm: string) => `p2-quick-find-recent:${realm}`;
+const recentKey = (adminId: string, realm: string) =>
+  `p2-quick-find-recent:${adminId}:${realm}`;
 
-function readRecent(realm: string): QuickFindItem[] {
+function readRecent(adminId: string, realm: string): QuickFindItem[] {
+  if (!adminId) return [];
   try {
-    const raw = localStorage.getItem(recentKey(realm));
+    const raw = localStorage.getItem(recentKey(adminId, realm));
     return raw ? (JSON.parse(raw) as QuickFindItem[]) : [];
   } catch {
     return [];
   }
 }
 
-function pushRecent(realm: string, item: QuickFindItem) {
+function pushRecent(adminId: string, realm: string, item: QuickFindItem) {
+  if (!adminId || item.section === "Users") return;
   try {
     const next = [
       item,
-      ...readRecent(realm).filter((r) => r.id !== item.id),
+      ...readRecent(adminId, realm).filter((r) => r.id !== item.id),
     ].slice(0, MAX_RECENT);
-    localStorage.setItem(recentKey(realm), JSON.stringify(next));
+    localStorage.setItem(recentKey(adminId, realm), JSON.stringify(next));
   } catch {
     // private window or storage blocked: recents just don't persist
   }
 }
+
+/** Which realm-index permission a section needs, for re-checking recents. */
+const SECTION_ACCESS: Partial<Record<Section, keyof RealmIndexContext["can"]>> =
+  {
+    Clients: "clients",
+    "Client scopes": "clientScopes",
+    "Realm roles": "roles",
+    Groups: "groups",
+    Users: "users",
+    "Identity providers": "identityProviders",
+    "Authentication flows": "flows",
+    "User federation": "federation",
+  };
 
 /* ---- access, the same rule the nav uses ---------------------------------- */
 
@@ -134,6 +157,8 @@ export function QuickFind() {
   const { realm, realmRepresentation } = useRealm();
   const { hasAccess, hasSomeAccess } = useAccess();
   const canSeePage = useCanSeePage();
+  const { whoAmI } = useWhoAmI();
+  const adminId = whoAmI.userId;
   const isFeatureEnabled = useIsFeatureEnabled();
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -266,7 +291,19 @@ export function QuickFind() {
   const rows = useMemo<Row[]>(() => {
     const q = query.trim();
     if (q === "") {
-      const recent = readRecent(realm);
+      const staticIds = new Set(staticItems.map((i) => i.id));
+      const recent = readRecent(adminId, realm).filter((item) => {
+        if (item.section === "Pages" || item.section === "Settings") {
+          return staticIds.has(item.id);
+        }
+        if (item.section === "Organizations") {
+          return item.id.includes(":p2:")
+            ? indexContext.can.phaseTwoOrgs
+            : indexContext.can.organizations;
+        }
+        const need = SECTION_ACCESS[item.section];
+        return !!need && indexContext.can[need];
+      });
       const pages = staticItems.filter((i) => i.section === "Pages");
       return [
         ...recent.map((item, i) => ({
@@ -302,7 +339,15 @@ export function QuickFind() {
     result.push({ kind: "docs", heading: "More" });
     result.push({ kind: "agent" });
     return result;
-  }, [query, realm, staticItems, realmIndex, serverHits]);
+  }, [
+    query,
+    adminId,
+    realm,
+    staticItems,
+    indexContext.can,
+    realmIndex,
+    serverHits,
+  ]);
 
   /* ---- open / close ----------------------------------------------------- */
 
@@ -353,11 +398,11 @@ export function QuickFind() {
 
   const openItem = useCallback(
     (item: QuickFindItem) => {
-      pushRecent(realm, item);
+      pushRecent(adminId, realm, item);
       close();
       navigate(item.to);
     },
-    [realm, close, navigate],
+    [adminId, realm, close, navigate],
   );
 
   const copyAgentPrompt = useCallback(async () => {

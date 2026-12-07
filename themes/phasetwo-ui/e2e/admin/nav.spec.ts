@@ -8,6 +8,7 @@
  */
 
 import { test, expect } from "@playwright/test";
+import { getAdminToken } from "../helpers/api";
 
 const KC_BASE = process.env.KC_BASE_URL ?? "http://localhost:8080/auth";
 const KC_REALM = process.env.KC_REALM ?? "phasetwo-ui";
@@ -71,6 +72,12 @@ test("Styles nav item is visible", async ({ page }) => {
 
 // ── Current realm label ───────────────────────────────────────────────────────
 
-test("current realm label shows phasetwo-ui realm", async ({ page }) => {
-  await expect(page.getByTestId("currentRealm")).toContainText(/phasetwo-ui/i);
+test("current realm label shows the phasetwo-ui realm", async ({ page }) => {
+  // the label shows the realm's display name when it has one, as phasetwo-ui does
+  const token = await getAdminToken();
+  const res = await fetch(`${KC_BASE}/admin/realms/${KC_REALM}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const realm = (await res.json()) as { realm: string; displayName?: string };
+  await expect(page.getByTestId("currentRealm")).toHaveText(realm.displayName || realm.realm);
 });

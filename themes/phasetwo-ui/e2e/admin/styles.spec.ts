@@ -58,10 +58,20 @@ test("General styles has favicon URL field pre-filled from realm-export", async 
 
 // ── Login styles ──────────────────────────────────────────────────────────────
 
+/**
+ * The phasetwo-ui theme reads brand tokens; the three colors from realm-export (assets.login.*)
+ * drive the older PatternFly themes and sit in a collapsed "Legacy colors" section.
+ */
+async function openLegacyColors(page: import("@playwright/test").Page) {
+  const toggle = page.getByRole("button", { name: /legacy colors/i });
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+}
+
 test("Styles > Login tab loads with color inputs", async ({ page }) => {
   await page.goto(`${ADMIN_CONSOLE}/#/${KC_REALM}/ext-styles`);
 
   await page.getByRole("tab", { name: /login/i }).click();
+  await openLegacyColors(page);
 
   // All three color fields should be present
   await expect(page.getByLabel(/primary color/i)).toBeVisible({
@@ -84,6 +94,7 @@ test("Login styles shows pre-filled primary color from realm-export", async ({
 test("can update primary color and save", async ({ page }) => {
   await page.goto(`${ADMIN_CONSOLE}/#/${KC_REALM}/ext-styles`);
   await page.getByRole("tab", { name: /login/i }).click();
+  await openLegacyColors(page);
 
   const primaryInput = page.getByLabel(/primary color/i);
   await primaryInput.fill("#1d4ed8");
@@ -121,8 +132,10 @@ test("activation alert references phasetwo-ui theme name", async ({
   await page.goto(`${ADMIN_CONSOLE}/#/${KC_REALM}/ext-styles`);
   await page.getByRole("tab", { name: /login/i }).click();
 
-  // The alert should tell users to activate the phasetwo-ui theme
-  await expect(page.getByText(/phasetwo-ui/)).toBeVisible({ timeout: 10_000 });
+  // The alert should tell users to activate the phasetwo-ui theme, by its exact name
+  await expect(page.locator("code", { hasText: /^phasetwo-ui$/ })).toBeVisible({
+    timeout: 10_000,
+  });
   // And must NOT mention the old theme name
   await expect(page.getByText("attributes.v3")).not.toBeVisible();
 });

@@ -85,9 +85,12 @@ test("can navigate to members tab and see existing members", async ({
 
   await page.getByRole("tab", { name: /members/i }).click();
 
-  // Both fixture members should be listed
-  await expect(page.getByText("org-admin")).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByText("org-member")).toBeVisible();
+  // Both fixture members should be listed (global setup adds more members whose usernames
+  // start with these, so match the usernames exactly)
+  await expect(page.getByRole("link", { name: "org-admin", exact: true })).toBeVisible({
+    timeout: 10_000,
+  });
+  await expect(page.getByRole("link", { name: "org-member", exact: true })).toBeVisible();
 });
 
 test("can invite/add a member via the UI", async ({ page }) => {
@@ -141,21 +144,26 @@ test("can assign a role to a member via the UI", async ({ page }) => {
   await page.getByRole("link", { name: "e2e-test-org" }).click();
   await page.getByRole("tab", { name: /members/i }).click();
 
-  // Open the member's action menu / role assignment
-  const memberRow = page.getByRole("row", { name: /org-admin/i });
-  await memberRow.getByRole("button", { name: /assign role|edit|actions/i }).click();
+  // A member's username opens their Roles tab: a checklist of the org's roles, with a
+  // "Has role" column showing what the member holds now
+  await page.getByRole("link", { name: "org-member", exact: true }).click();
+  const roleRow = () =>
+    page.getByRole("row").filter({ has: page.locator("td", { hasText: /^view-members$/ }) });
+  await expect(roleRow()).toBeVisible({ timeout: 10_000 });
+  const held = (await roleRow().locator("td").last().innerText()).trim() === "Yes";
 
-  // Assign admin role if not already assigned
-  const roleOption = page.getByRole("option", { name: "admin" }).or(
-    page.getByRole("checkbox", { name: "admin" })
-  );
-  if (await roleOption.isVisible()) {
-    await roleOption.click();
-    await page.getByRole("button", { name: /save|confirm|assign/i }).click();
-  }
+  // select the role and save: it is granted (or, if the member held it, revoked)
+  await roleRow().getByRole("checkbox").setChecked(!held);
+  await page.getByRole("button", { name: /^save$/i }).click();
+  await expect(page.getByText("Role assignments updated.").first()).toBeVisible({
+    timeout: 10_000,
+  });
+  await expect(roleRow().locator("td").last()).toHaveText(held ? "No" : "Yes");
 
-  // No error should be shown
-  await expect(page.getByRole("alert", { name: /error/i })).not.toBeVisible();
+  // restore
+  await roleRow().getByRole("checkbox").setChecked(held);
+  await page.getByRole("button", { name: /^save$/i }).click();
+  await expect(roleRow().locator("td").last()).toHaveText(held ? "Yes" : "No");
 });
 
 // ── Invitations — role picker ─────────────────────────────────────────────────
@@ -169,7 +177,12 @@ async function openInviteModal(page: import("@playwright/test").Page) {
   await page.goto(`${ADMIN_CONSOLE}/#/${KC_REALM}/ext-organizations`);
   await page.getByRole("link", { name: "e2e-test-org" }).click();
   await page.getByRole("tab", { name: /invitations/i }).click();
-  await page.getByTestId("addInvitation").click();
+  // the toolbar button, or the empty state's when the org has no invitations yet
+  await page
+    .getByTestId("addInvitation")
+    .or(page.getByRole("button", { name: /invite user/i }))
+    .first()
+    .click();
   return page.getByRole("dialog");
 }
 

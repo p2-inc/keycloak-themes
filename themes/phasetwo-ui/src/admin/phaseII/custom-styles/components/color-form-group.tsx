@@ -40,7 +40,6 @@ const ColorFormGroup: React.FC<ColorFormGroupProps> = ({
       <FlexItem grow={{ default: "grow" }}>
         <TextControl
           type="text"
-          id={`kc-styles-${colorKey}-url`}
           name={colorKey}
           label={t(colorKey)}
           labelIcon={t("colorHelp")}

@@ -89,6 +89,18 @@ pnpm docker:logs   # tail Keycloak output
 pnpm docker:down   # shut down (add --volumes to also wipe data)
 ```
 
+#### Option C: Admin console theme lab
+
+`docker/theme-lab.sh` builds the extension and starts a throwaway Keycloak whose admin console has a "Theme lab" switcher for the style variants in `src/admin/theme-variants.css` (Edge, Ledger and Vault, light and dark, plus accent, sidebar, font, density, corner and width knobs).
+
+```bash
+./docker/theme-lab.sh up        # http://localhost:8457/auth/admin/master/console/  (admin / admin)
+./docker/theme-lab.sh rebuild   # after editing CSS: rebuild the jar and restart
+./docker/theme-lab.sh down
+```
+
+`PORT=` changes the port. `HOST=<name>` serves HTTPS with a self-signed certificate for browsing from another machine (the admin console needs a secure context, which plain http only gets on localhost).
+
 #### Test credentials
 
 | URL                                                                                       | Username     | Password   | Notes                   |

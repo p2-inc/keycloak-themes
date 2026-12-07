@@ -74,7 +74,15 @@ const PAGES: StaticEntry[] = [
     id: "page.users",
     label: "Users",
     path: "/users",
-    keywords: ["accounts", "people", "members", "add user"],
+    keywords: [
+      "accounts",
+      "people",
+      "members",
+      "add user",
+      "find user",
+      "search users",
+      "user lookup",
+    ],
     docsUrl: helpUrls.usersUrl,
   },
   {
@@ -499,12 +507,70 @@ const SETTINGS: StaticEntry[] = [
   ),
 ];
 
+/**
+ * Message key for each row's label and for the page a setting sits on. Most
+ * are the keys Keycloak's own nav and tabs use, so they are translated in
+ * every locale the console ships; the quickFind* keys are ours
+ * (i18n/messages_*_override.properties). The English labels above stay
+ * searchable in every locale as keywords.
+ */
+const LABEL_KEYS: Record<string, string> = {
+  "page.realms": "manageRealms",
+  "page.organizations": "organizations",
+  "page.clients": "clients",
+  "page.client-scopes": "clientScopes",
+  "page.roles": "realmRoles",
+  "page.users": "users",
+  "page.groups": "groups",
+  "page.sessions": "sessions",
+  "page.events": "events",
+  "page.realm-settings": "realmSettings",
+  "page.authentication": "authentication",
+  "page.permissions": "permissions",
+  "page.identity-providers": "identityProviders",
+  "page.user-federation": "userFederation",
+  "page.workflows": "workflows",
+  "page.ext-organizations": "orgList",
+  "page.ext-styles": "styles",
+  "setting/realm-settings.general": "general",
+  "setting/realm-settings.login": "login",
+  "setting/realm-settings.email": "email",
+  "setting/realm-settings.themes": "themes",
+  "setting/realm-settings.keys": "keys",
+  "setting/realm-settings.events": "quickFindEventSettings",
+  "setting/realm-settings.localization": "localization",
+  "setting/realm-settings.security-defenses": "securityDefences",
+  "setting/realm-settings.sessions": "sessions",
+  "setting/realm-settings.tokens": "tokens",
+  "setting/realm-settings.client-policies": "clientPolicies",
+  "setting/realm-settings.user-profile": "userProfile",
+  "setting/realm-settings.user-registration": "userRegistration",
+  "setting/realm-settings.attributes": "quickFindRealmAttributes",
+  "setting/authentication.flows": "flows",
+  "setting/authentication.required-actions": "requiredActions",
+  "setting/authentication.policies": "policies",
+  "setting/clients.initial-access-token": "initialAccessToken",
+  "setting/clients.client-registration": "clientRegistration",
+  "setting/events.user-events": "userEvents",
+  "setting/events.admin-events": "adminEvents",
+};
+
+const CONTEXT_KEYS: Record<string, string> = {
+  "Realm settings": "realmSettings",
+  Authentication: "authentication",
+  Clients: "clients",
+  Events: "events",
+  "Phase Two": "quickFindPhaseTwo",
+};
+
 export type StaticIndexOptions = {
   realm: string;
   isMasterRealm: boolean;
   flags: StaticIndexFlags;
   /** Whether the nav item for this realm-relative path would be shown. */
   canSeePage: (path: string) => boolean;
+  /** i18next `t` for the console's message bundle. */
+  t: (key: string) => string;
 };
 
 export function buildStaticItems({
@@ -512,19 +578,39 @@ export function buildStaticItems({
   isMasterRealm,
   flags,
   canSeePage,
+  t,
 }: StaticIndexOptions): QuickFindItem[] {
   const base = `/${encodeURIComponent(realm)}`;
+  const translate = (key: string | undefined, fallback: string) => {
+    if (!key) return fallback;
+    const value = t(key);
+    // A missing key comes back as the key itself.
+    return value && value !== key ? value : fallback;
+  };
   return [...PAGES, ...SETTINGS]
     .filter((entry) => !entry.masterOnly || isMasterRealm)
     .filter((entry) => !entry.flag || flags[entry.flag])
     .filter((entry) => canSeePage(entry.page ?? entry.path))
-    .map((entry) => ({
-      id: entry.id,
-      label: entry.label,
-      section: entry.page ? "Settings" : "Pages",
-      context: entry.context,
-      keywords: entry.keywords ?? [],
-      to: { pathname: `${base}${entry.path}` },
-      docsUrl: entry.docsUrl,
-    }));
+    .map((entry) => {
+      const label = translate(LABEL_KEYS[entry.id], entry.label);
+      const context = entry.context
+        ? translate(CONTEXT_KEYS[entry.context], entry.context)
+        : undefined;
+      return {
+        id: entry.id,
+        label,
+        section: entry.page ? "Settings" : "Pages",
+        context,
+        // English label and page name stay searchable in every locale.
+        altLabels: label !== entry.label ? [entry.label] : undefined,
+        keywords: [
+          ...(entry.keywords ?? []),
+          ...(entry.context && context !== entry.context
+            ? [entry.context]
+            : []),
+        ],
+        to: { pathname: `${base}${entry.path}` },
+        docsUrl: entry.docsUrl,
+      };
+    });
 }

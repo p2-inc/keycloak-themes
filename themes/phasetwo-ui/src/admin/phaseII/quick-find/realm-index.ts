@@ -10,16 +10,15 @@ import { toUserFederationLdap } from "../../user-federation/routes/UserFederatio
 import { toUserFederationKerberos } from "../../user-federation/routes/UserFederationKerberos";
 import { toCustomUserFederation } from "../../user-federation/routes/CustomUserFederation";
 import { toEditOrganization } from "../../organizations/routes/EditOrganization";
-import { toUser } from "../../user/routes/User";
 import { toOrg } from "../orgs/routes/Org";
-import { detectLookupField } from "../user/user-lookup";
 import type { PhaseTwoClient } from "../api/client";
 import type { QuickFindItem, Section } from "./types";
 
 /**
  * The realm-data part of the index: clients, scopes, roles, groups, identity
- * providers, flows, user federation and organizations, loaded when the dialog
- * opens.
+ * providers, flows, user federation and organizations. QuickFind preloads it
+ * in the background once the console is idle after a realm loads, so the
+ * dialog never waits on it.
  *
  * Each collection is preloaded up to PRELOAD_CAP rows, which covers almost
  * every realm, and then searched in memory like the static index. A
@@ -27,9 +26,15 @@ import type { QuickFindItem, Section } from "./types";
  * on the server as the user types (see searchRealm), so a realm with ten
  * thousand clients still finds the right one.
  *
- * Users are never preloaded: realms can hold millions. They are looked up by
- * exact username, email or ID only, the same indexed requests the Users page
- * makes (phaseII/user/user-lookup.ts).
+ * Users are not indexed or searched at all: realms can hold millions, and
+ * quick find only offers the Users page itself.
+ *
+ * Access: every request goes out with the signed-in admin's own token, so
+ * Keycloak returns only what that admin may see (realm roles, fine-grained
+ * admin permissions, Phase Two organization roles). On top of that, a
+ * collection is only requested when its nav page is visible to the admin, and
+ * the cache is keyed by admin, realm and that set of permissions, so an index
+ * loaded under one set of access is never shown under another.
  */
 
 export const PRELOAD_CAP = 500;
@@ -59,20 +64,48 @@ export type RealmIndexContext = {
   phaseTwo: PhaseTwoClient;
   realm: string;
   realmId?: string;
+  /** The signed-in admin (whoami userId); part of the cache key. */
+  adminId: string;
   /** Which collections this admin may read. */
-  can: Record<RealmIndexKind | "users", boolean>;
+  can: Record<RealmIndexKind, boolean>;
   authFetch: (path: string) => Promise<Response>;
 };
 
 const cache = new Map<string, { at: number; index: RealmIndex }>();
+const inflight = new Map<string, Promise<RealmIndex>>();
 
-export function cachedRealmIndex(realm: string): RealmIndex | undefined {
-  return cache.get(realm)?.index;
+/** Admin + realm + the collections they may read. */
+export function indexKey(ctx: RealmIndexContext): string {
+  const can = (Object.keys(ctx.can) as RealmIndexKind[])
+    .filter((k) => ctx.can[k])
+    .sort()
+    .join(",");
+  return `${ctx.adminId}|${ctx.realm}|${can}`;
 }
 
-export function isFresh(realm: string): boolean {
-  const hit = cache.get(realm);
+export function cachedRealmIndex(key: string): RealmIndex | undefined {
+  return cache.get(key)?.index;
+}
+
+export function isFresh(key: string): boolean {
+  const hit = cache.get(key);
   return !!hit && Date.now() - hit.at < FRESH_MS;
+}
+
+/**
+ * Loads the index unless a fresh one is cached. Concurrent callers (the idle
+ * preload and an early ⌘K) share one load.
+ */
+export function ensureRealmIndex(ctx: RealmIndexContext): Promise<RealmIndex> {
+  const key = indexKey(ctx);
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < FRESH_MS) return Promise.resolve(hit.index);
+  let pending = inflight.get(key);
+  if (!pending) {
+    pending = loadRealmIndex(ctx, key).finally(() => inflight.delete(key));
+    inflight.set(key, pending);
+  }
+  return pending;
 }
 
 type Loader = {
@@ -346,8 +379,9 @@ const LOADERS: Loader[] = [
  * Loads (or refreshes) the realm index. Collections load in parallel and a
  * failing one is skipped, so a 403 on one type never blanks the rest.
  */
-export async function loadRealmIndex(
+async function loadRealmIndex(
   ctx: RealmIndexContext,
+  key: string,
 ): Promise<RealmIndex> {
   const results = await Promise.all(
     LOADERS.filter((l) => ctx.can[l.kind]).map(async (l) => {
@@ -369,7 +403,7 @@ export async function loadRealmIndex(
     items: results.flatMap((r) => r.rows),
     partial: results.filter((r) => r.partial).map((r) => r.kind),
   };
-  cache.set(ctx.realm, { at: Date.now(), index });
+  cache.set(key, { at: Date.now(), index });
   return index;
 }
 
@@ -377,8 +411,8 @@ const SEARCH_MAX = 20;
 
 /**
  * Server-side search for what the preloaded index can't answer: collections
- * cut at PRELOAD_CAP, and users. Every request here is either an indexed
- * exact match or a capped search on a collection that is known to be large.
+ * cut at PRELOAD_CAP. Each request is a capped search on a collection that is
+ * known to be large.
  */
 export async function searchRealm(
   ctx: RealmIndexContext,
@@ -392,9 +426,6 @@ export async function searchRealm(
 
   const tasks: Promise<QuickFindItem[]>[] = [];
 
-  if (ctx.can.users && !/\s/.test(q)) {
-    tasks.push(lookupUsers(adminClient, realm, q));
-  }
   if (has("clients")) {
     tasks.push(
       adminClient.clients
@@ -461,36 +492,4 @@ export async function searchRealm(
 
   const settled = await Promise.allSettled(tasks);
   return settled.flatMap((s) => (s.status === "fulfilled" ? s.value : []));
-}
-
-/** Exact username, email or ID lookup: indexed, never a table scan. */
-async function lookupUsers(
-  adminClient: KeycloakAdminClient,
-  realm: string,
-  value: string,
-): Promise<QuickFindItem[]> {
-  const field = detectLookupField(value);
-  const users =
-    field === "id"
-      ? [await adminClient.users.findOne({ realm, id: value })].filter(Boolean)
-      : await adminClient.users.find({
-          realm,
-          [field]: value,
-          exact: true,
-          first: 0,
-          max: 5,
-          briefRepresentation: true,
-        });
-
-  return users.map((u) =>
-    item(
-      "Users",
-      u!.id!,
-      u!.username ?? u!.id!,
-      toUser({ realm, id: u!.id!, tab: "settings" }),
-      [u!.firstName, u!.lastName].filter(Boolean).join(" ") || u!.email,
-      // The lookup already matched; these make sure ranking keeps the row.
-      [value, u!.email, u!.id, "user"],
-    ),
-  );
 }

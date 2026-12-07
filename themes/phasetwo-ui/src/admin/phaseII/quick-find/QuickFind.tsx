@@ -8,6 +8,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { useAlerts, useEnvironment } from "@/shared/keycloak-ui-shared";
 import { useAdminClient } from "../../admin-client";
@@ -27,15 +28,15 @@ import {
 } from "./agent";
 import {
   cachedRealmIndex,
+  ensureRealmIndex,
+  indexKey,
   isFresh,
-  loadRealmIndex,
   searchRealm,
-  type RealmIndex,
   type RealmIndexContext,
 } from "./realm-index";
 import { rankItems } from "./score";
 import { buildStaticItems } from "./static-index";
-import { SECTION_BADGE, type QuickFindItem, type Section } from "./types";
+import { SECTION_BADGE_KEY, type QuickFindItem, type Section } from "./types";
 
 import "./quick-find.css";
 
@@ -43,6 +44,8 @@ import "./quick-find.css";
 const MAX_RESULTS = 50;
 const MAX_RECENT = 6;
 const SERVER_SEARCH_DELAY_MS = 250;
+/** Fallback delay before the background preload where requestIdleCallback is missing. */
+const PRELOAD_FALLBACK_MS = 1500;
 
 const IS_MAC =
   typeof navigator !== "undefined" &&
@@ -72,9 +75,8 @@ const isEditable = (target: EventTarget | null) => {
 /* ---- recents -------------------------------------------------------------
  * A per-browser convenience, so storage failures are ignored. Keyed by the
  * signed-in admin as well as the realm, so another admin on the same browser
- * never sees them. Users are never stored (names and emails stay out of
- * browser storage), and every recent row is re-checked against what the
- * admin can see now before it is shown.
+ * never sees them, and every recent row is re-checked against what the admin
+ * can see now before it is shown.
  */
 
 const recentKey = (adminId: string, realm: string) =>
@@ -91,7 +93,7 @@ function readRecent(adminId: string, realm: string): QuickFindItem[] {
 }
 
 function pushRecent(adminId: string, realm: string, item: QuickFindItem) {
-  if (!adminId || item.section === "Users") return;
+  if (!adminId) return;
   try {
     const next = [
       item,
@@ -110,7 +112,6 @@ const SECTION_ACCESS: Partial<Record<Section, keyof RealmIndexContext["can"]>> =
     "Client scopes": "clientScopes",
     "Realm roles": "roles",
     Groups: "groups",
-    Users: "users",
     "Identity providers": "identityProviders",
     "Authentication flows": "flows",
     "User federation": "federation",
@@ -136,9 +137,14 @@ function useCanSeePage() {
 /**
  * Quick find: one search box for the whole console. ⌘K / Ctrl K or "/" opens
  * it from anywhere; it jumps to pages, settings tabs and the realm's own
- * clients, roles, groups, identity providers, flows, federation providers,
- * organizations and users, links to the docs, and offers to hand the task to
- * an agent through the Phase Two MCP server.
+ * clients, roles, groups, identity providers, flows, federation providers
+ * and organizations, links to the docs, and offers to hand the task to an
+ * agent through the Phase Two MCP server. Users are not searched; the Users
+ * page is.
+ *
+ * The realm data is preloaded in the background once the console is idle
+ * after a realm loads, and refreshed in the background when it goes stale, so
+ * opening the dialog never waits on the network.
  *
  * Mounted once, from the masthead (PageHeader.tsx). It owns its trigger and
  * its dialog, so no other component needs to know it exists.
@@ -149,6 +155,7 @@ export function QuickFind() {
   const [active, setActive] = useState(0);
   const query = useDeferredValue(search);
 
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { addAlert } = useAlerts();
   const { environment } = useEnvironment<Environment>();
@@ -178,6 +185,7 @@ export function QuickFind() {
         realm,
         isMasterRealm: realm === environment.masterRealm,
         canSeePage,
+        t,
         flags: {
           organizations: organizationsOn,
           // Same gate as the Workflows nav item.
@@ -199,6 +207,7 @@ export function QuickFind() {
       hasSomeAccess,
       isFeatureEnabled,
       realmRepresentation?.adminPermissionsEnabled,
+      t,
     ],
   );
 
@@ -208,12 +217,12 @@ export function QuickFind() {
       phaseTwo,
       realm,
       realmId: realmRepresentation?.id,
+      adminId,
       can: {
         clients: canSeePage("/clients"),
         clientScopes: canSeePage("/client-scopes"),
         roles: canSeePage("/roles"),
         groups: canSeePage("/groups"),
-        users: canSeePage("/users"),
         identityProviders: canSeePage("/identity-providers"),
         flows: canSeePage("/authentication"),
         federation: canSeePage("/user-federation"),
@@ -232,37 +241,48 @@ export function QuickFind() {
       phaseTwo,
       realm,
       realmRepresentation?.id,
+      adminId,
       canSeePage,
       organizationsOn,
       phaseTwoOrgsOn,
     ],
   );
 
-  // The loaded index, tagged with its realm so a realm switch never shows the
-  // previous realm's rows. `needsLoad` is set when the dialog opens on a
-  // stale (or missing) index and cleared when the load lands.
-  const [loaded, setLoaded] = useState<{ realm: string; index: RealmIndex }>();
-  const [needsLoad, setNeedsLoad] = useState(false);
-  const realmIndex =
-    loaded?.realm === realm ? loaded.index : cachedRealmIndex(realm);
-  const loading = open && needsLoad;
+  // The index lives in realm-index's cache, keyed by admin, realm and access.
+  // `indexVersion` re-reads it when a load lands.
+  const key = indexKey(indexContext);
+  const [indexVersion, setIndexVersion] = useState(0);
+  const realmIndex = useMemo(
+    () => cachedRealmIndex(key),
+    // indexVersion is the signal that the cache under `key` changed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [key, indexVersion],
+  );
+
+  // Preload once the console is idle after a realm (or access) change, and
+  // again on open if the cached copy has gone stale. Either way it runs in
+  // the background: the dialog shows what is cached and updates in place.
+  const refresh = useCallback(() => {
+    if (isFresh(key)) return;
+    ensureRealmIndex(indexContext)
+      .then(() => setIndexVersion((v) => v + 1))
+      .catch(() => undefined);
+  }, [key, indexContext]);
 
   useEffect(() => {
-    if (!open || !needsLoad) return;
-    let cancelled = false;
-    loadRealmIndex(indexContext)
-      .then((index) => {
-        if (cancelled) return;
-        setLoaded({ realm, index });
-        setNeedsLoad(false);
-      })
-      .catch(() => !cancelled && setNeedsLoad(false));
-    return () => {
-      cancelled = true;
-    };
-  }, [open, needsLoad, realm, indexContext]);
+    if (!realmRepresentation?.id) return;
+    const idle = window.requestIdleCallback;
+    if (idle) {
+      const handle = idle(refresh, { timeout: 5000 });
+      return () => window.cancelIdleCallback(handle);
+    }
+    const timer = setTimeout(refresh, PRELOAD_FALLBACK_MS);
+    return () => clearTimeout(timer);
+  }, [realmRepresentation?.id, refresh]);
 
-  // Server search for users and for collections too large to preload. Hits
+  const loading = open && !realmIndex;
+
+  // Server search for collections too large to preload. Hits
   // are kept with the query they answer, so stale hits are simply ignored.
   const [server, setServer] = useState<{
     query: string;
@@ -309,14 +329,14 @@ export function QuickFind() {
         ...recent.map((item, i) => ({
           kind: "item" as const,
           item,
-          heading: i === 0 ? "Recent" : undefined,
+          heading: i === 0 ? t("recent") : undefined,
         })),
         ...pages.map((item, i) => ({
           kind: "item" as const,
           item,
-          heading: i === 0 ? "Go to" : undefined,
+          heading: i === 0 ? t("quickFindGoTo") : undefined,
         })),
-        { kind: "agent", heading: "Phase Two" },
+        { kind: "agent", heading: t("quickFindPhaseTwo") },
       ];
     }
 
@@ -334,9 +354,9 @@ export function QuickFind() {
     const result: Row[] = ranked.map((item, i) => ({
       kind: "item",
       item,
-      heading: i === 0 ? "Results" : undefined,
+      heading: i === 0 ? t("results") : undefined,
     }));
-    result.push({ kind: "docs", heading: "More" });
+    result.push({ kind: "docs", heading: t("quickFindMore") });
     result.push({ kind: "agent" });
     return result;
   }, [
@@ -347,6 +367,7 @@ export function QuickFind() {
     indexContext.can,
     realmIndex,
     serverHits,
+    t,
   ]);
 
   /* ---- open / close ----------------------------------------------------- */
@@ -354,9 +375,9 @@ export function QuickFind() {
   const show = useCallback(() => {
     returnFocus.current = document.activeElement as HTMLElement | null;
     setActive(0);
-    setNeedsLoad(!isFresh(realm));
     setOpen(true);
-  }, [realm]);
+    refresh();
+  }, [refresh]);
 
   const close = useCallback(() => {
     setOpen(false);
@@ -414,13 +435,11 @@ export function QuickFind() {
     close();
     try {
       await navigator.clipboard.writeText(prompt);
-      addAlert(
-        "Copied an agent prompt. Paste it into Claude Code, Cursor or Codex.",
-      );
+      addAlert(t("quickFindAgentCopied"));
     } catch {
       window.open(AGENT_SETUP_GUIDE_URL, "_blank", "noopener");
     }
-  }, [realm, environment.serverBaseUrl, query, close, addAlert]);
+  }, [realm, environment.serverBaseUrl, query, close, addAlert, t]);
 
   const activate = useCallback(
     (row: Row, docs = false) => {
@@ -468,12 +487,12 @@ export function QuickFind() {
         type="button"
         className="p2-qf-trigger"
         onClick={show}
-        aria-label="Quick find"
+        aria-label={t("quickFindTitle")}
         aria-keyshortcuts="Meta+K Control+K /"
-        title={`Search pages, settings and realm data (${SHORTCUT})`}
+        title={t("quickFindTooltip", { shortcut: SHORTCUT })}
       >
         <SearchGlyph />
-        <span className="p2-qf-trigger__label">Search</span>
+        <span className="p2-qf-trigger__label">{t("quickFindSearch")}</span>
         <kbd className="p2-qf-kbd">{SHORTCUT}</kbd>
       </button>
 
@@ -487,7 +506,7 @@ export function QuickFind() {
               className="p2-qf"
               role="dialog"
               aria-modal="true"
-              aria-label="Quick find"
+              aria-label={t("quickFindTitle")}
             >
               <div className="p2-qf__search">
                 <SearchGlyph />
@@ -500,7 +519,7 @@ export function QuickFind() {
                     setActive(0);
                   }}
                   onKeyDown={onInputKeyDown}
-                  placeholder="Search pages, settings, clients, users…"
+                  placeholder={t("quickFindPlaceholder")}
                   role="combobox"
                   aria-expanded="true"
                   aria-controls="p2-qf-list"
@@ -512,7 +531,7 @@ export function QuickFind() {
                 />
                 {loading && (
                   <span className="p2-qf__loading" aria-live="polite">
-                    Loading realm…
+                    {t("quickFindLoading")}
                   </span>
                 )}
               </div>
@@ -522,12 +541,11 @@ export function QuickFind() {
                 id="p2-qf-list"
                 className="p2-qf__list"
                 role="listbox"
-                aria-label="Results"
+                aria-label={t("results")}
               >
                 {query.trim() !== "" && !hasResults && (
                   <p className="p2-qf__empty">
-                    Nothing in <strong>{realm}</strong> matches “{query.trim()}
-                    ”.
+                    {t("quickFindNoResults", { realm, query: query.trim() })}
                   </p>
                 )}
                 {rows.map((row, index) => (
@@ -549,6 +567,7 @@ export function QuickFind() {
                         query={query}
                         realm={realm}
                         highlightAgent={showAgentHint}
+                        t={t}
                       />
                     </div>
                   </div>
@@ -558,19 +577,16 @@ export function QuickFind() {
               <div className="p2-qf__footer">
                 <span>
                   <kbd className="p2-qf-kbd">↑</kbd>
-                  <kbd className="p2-qf-kbd">↓</kbd> move
+                  <kbd className="p2-qf-kbd">↓</kbd> {t("quickFindMove")}
                 </span>
                 <span>
-                  <kbd className="p2-qf-kbd">↵</kbd> open
+                  <kbd className="p2-qf-kbd">↵</kbd> {t("quickFindOpen")}
                 </span>
                 <span>
-                  <kbd className="p2-qf-kbd">⇧↵</kbd> docs
+                  <kbd className="p2-qf-kbd">⇧↵</kbd> {t("quickFindDocs")}
                 </span>
                 <span>
-                  <kbd className="p2-qf-kbd">esc</kbd> close
-                </span>
-                <span className="p2-qf__footer-users">
-                  Users match exact username, email or ID
+                  <kbd className="p2-qf-kbd">esc</kbd> {t("quickFindClose")}
                 </span>
               </div>
             </div>
@@ -591,19 +607,21 @@ function RowBody({
   query,
   realm,
   highlightAgent,
+  t,
 }: {
   row: Row;
   query: string;
   realm: string;
   highlightAgent: boolean;
+  t: (key: string, options?: Record<string, string>) => string;
 }) {
   if (row.kind === "docs") {
     return (
       <>
         <span className="p2-qf__label">
-          Search the Phase Two docs for “{query.trim()}”
+          {t("quickFindSearchDocs", { query: query.trim() })}
         </span>
-        <span className="p2-qf__badge">Docs ↗</span>
+        <span className="p2-qf__badge">{t("quickFindDocs")} ↗</span>
       </>
     );
   }
@@ -612,13 +630,15 @@ function RowBody({
     return (
       <>
         <span className={`p2-qf__label${highlightAgent ? " is-strong" : ""}`}>
-          {task ? <>Ask your agent: “{task}”</> : "Have your agent do it"}
+          {task
+            ? t("quickFindAskAgent", { query: task })
+            : t("quickFindAgentDefault")}
           <span className="p2-qf__context">
-            {" "}
-            — copies a prompt that connects the Phase Two MCP server to {realm}
+            {" — "}
+            {t("quickFindAgentHint", { realm })}
           </span>
         </span>
-        <span className="p2-qf__badge">Agent</span>
+        <span className="p2-qf__badge">{t("quickFindAgent")}</span>
       </>
     );
   }
@@ -640,10 +660,10 @@ function RowBody({
           tabIndex={-1}
           onClick={(e) => e.stopPropagation()}
         >
-          Docs ↗
+          {t("quickFindDocs")} ↗
         </a>
       )}
-      <span className="p2-qf__badge">{SECTION_BADGE[item.section]}</span>
+      <span className="p2-qf__badge">{t(SECTION_BADGE_KEY[item.section])}</span>
     </>
   );
 }

@@ -8,7 +8,6 @@ export const SECTIONS = [
   "Client scopes",
   "Realm roles",
   "Groups",
-  "Users",
   "Identity providers",
   "Authentication flows",
   "User federation",
@@ -17,19 +16,21 @@ export const SECTIONS = [
 
 export type Section = (typeof SECTIONS)[number];
 
-/** The badge on a result row: what kind of thing it is, in the singular. */
-export const SECTION_BADGE: Record<Section, string> = {
-  Pages: "Page",
-  Settings: "Setting",
-  Clients: "Client",
-  "Client scopes": "Client scope",
-  "Realm roles": "Realm role",
-  Groups: "Group",
-  Users: "User",
-  "Identity providers": "Identity provider",
-  "Authentication flows": "Flow",
-  "User federation": "User federation",
-  Organizations: "Organization",
+/**
+ * Message key for the badge on a result row: what kind of thing it is, in
+ * the singular. Most are Keycloak's own keys, so they are already translated.
+ */
+export const SECTION_BADGE_KEY: Record<Section, string> = {
+  Pages: "quickFindPage",
+  Settings: "quickFindSetting",
+  Clients: "client",
+  "Client scopes": "clientScope",
+  "Realm roles": "quickFindRealmRole",
+  Groups: "group",
+  "Identity providers": "identityProvider",
+  "Authentication flows": "quickFindFlow",
+  "User federation": "userFederation",
+  Organizations: "organization",
 };
 
 export type QuickFindItem = {
@@ -39,6 +40,12 @@ export type QuickFindItem = {
   section: Section;
   /** Secondary text: the page a setting lives on, a client's name, etc. */
   context?: string;
+  /**
+   * Other names for the row, scored like the label: the English label when
+   * the console runs in another language, so "realm settings" still finds
+   * Realm-Einstellungen first.
+   */
+  altLabels?: string[];
   /** Extra words that should find this row ("smtp" finds the Email tab). */
   keywords: string[];
   /** In-app destination. */

@@ -47,6 +47,9 @@ export function scoreItem(item: QuickFindItem, tokens: string[]): number {
   for (const token of tokens) {
     let best = Math.max(
       WEIGHT.label * fieldScore(item.label, token),
+      ...(item.altLabels ?? []).map(
+        (alt) => WEIGHT.label * fieldScore(alt, token),
+      ),
       WEIGHT.context * fieldScore(item.context ?? "", token),
       WEIGHT.section * fieldScore(item.section, token),
     );

@@ -257,11 +257,10 @@ export const GeneralStyles = ({ refresh, realm }: GeneralStylesArgs) => {
             type="url"
             label={t("logoUrl")}
             labelIcon={t("formHelpLogoUrl")}
-            id="kc-styles-logo-url"
             data-testid="kc-styles-logo-url"
             name="logoUrl"
           />
-          <FormGroup fieldId="kc-styles-logo-url">
+          <FormGroup>
             {LogoUrlBrand}
             {logoUrl && (
               <img
@@ -283,7 +282,6 @@ export const GeneralStyles = ({ refresh, realm }: GeneralStylesArgs) => {
 
           <TextControl
             type="url"
-            id="kc-styles-favicon-url"
             name="faviconUrl"
             label={t("faviconUrl")}
             labelIcon={t("formHelpFaviconUrl")}
@@ -307,7 +305,6 @@ export const GeneralStyles = ({ refresh, realm }: GeneralStylesArgs) => {
 
           <TextControl
             type="url"
-            id="kc-styles-appicon-url"
             label={t("appIconUrl")}
             labelIcon={t("formHelpAppIconUrl")}
             data-testid="kc-styles-appicon-url"

@@ -337,7 +337,6 @@ export const PortalStyles = ({ refresh, realm }: PortalStylesArgs) => {
 
                 {/* CSS */}
                 <TextAreaControl
-                  id="kc-styles-logo-url"
                   name="css"
                   label={t("css")}
                   labelIcon={t("cssHelp")}

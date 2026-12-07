@@ -91,10 +91,10 @@ pnpm docker:down   # shut down (add --volumes to also wipe data)
 
 #### Option C: Admin console theme lab
 
-`docker/theme-lab.sh` builds the extension and starts a throwaway Keycloak whose admin console has a "Theme lab" switcher for the style variants in `src/admin/theme-variants.css` (Edge, Ledger and Vault, light and dark, plus accent, sidebar, font, density, corner and width knobs).
+The admin console ships in the **Edge** style from `src/admin/theme-variants.css`. `docker/theme-lab.sh` builds the extension and starts a throwaway Keycloak for working on the styles. Its "Theme lab" switcher compares Edge, Ledger, Vault and the old Classic look, in light and dark, plus accent, sidebar, font, density, corner and width knobs. The switcher is off unless you open the console with `?p2-theme-lab=1` (the script prints that link). That turns it on in that browser, on any Keycloak running this theme; `?p2-theme-lab=0` turns it off.
 
 ```bash
-./docker/theme-lab.sh up        # http://localhost:8457/auth/admin/master/console/  (admin / admin)
+./docker/theme-lab.sh up        # http://localhost:8457/auth/admin/master/console/?p2-theme-lab=1  (admin / admin)
 ./docker/theme-lab.sh rebuild   # after editing CSS: rebuild the jar and restart
 ./docker/theme-lab.sh down
 ```

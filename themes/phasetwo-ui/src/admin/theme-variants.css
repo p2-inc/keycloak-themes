@@ -688,6 +688,13 @@
   & .pf-v5-c-tabs__link:hover {
     color: var(--p2-fg);
   }
+  /* The browser's default ring sat 6px inside the rounded tab; draw one that
+     follows the tab's corners, just outside it. */
+  & .pf-v5-c-tabs__link:focus-visible {
+    outline: 2px solid var(--p2-primary);
+    outline-offset: 2px;
+    border-radius: var(--p2-radius);
+  }
   & .pf-v5-c-tabs__item.pf-m-current .pf-v5-c-tabs__link {
     color: var(--p2-fg);
   }
@@ -870,6 +877,12 @@
     --pf-v5-c-form-control--before--BorderRightColor: var(--p2-input-border);
     --pf-v5-c-form-control--before--BorderBottomColor: var(--p2-input-border);
     --pf-v5-c-form-control--before--BorderLeftColor: var(--p2-input-border);
+    /* PatternFly draws the bottom edge on ::after (the underline that thickens
+       on hover and focus) and leaves ::before's bottom at 0. The underline is
+       hidden here, so ::before has to draw all four sides or the rounded box
+       has no bottom edge. */
+    --pf-v5-c-form-control--before--BorderBottomWidth: 1px;
+    --pf-v5-c-menu-toggle--before--BorderBottomWidth: 1px;
     --pf-v5-c-form-control--after--BorderBottomColor: transparent;
     --pf-v5-c-form-control--hover--after--BorderBottomColor: transparent;
     --pf-v5-c-form-control--focus--after--BorderBottomColor: transparent;
@@ -988,6 +1001,20 @@
   & .pf-v5-c-card.pf-m-plain {
     border: 0;
     box-shadow: none;
+  }
+  /* Keycloak's form panels (realm settings > Login, etc.) are cards built to
+     have no frame: no left padding, a 48px bottom pad, and no gap between
+     them. With the frame these styles add, give them inner padding and space
+     them apart. */
+  & .pf-v5-c-card:has(> .kc-form-panel__header) {
+    margin-block-end: var(--pf-v5-global--spacer--md);
+    padding: var(--pf-v5-global--spacer--md) var(--pf-v5-global--spacer--lg);
+  }
+  & .pf-v5-c-card > .kc-form-panel__header {
+    padding-inline: 0;
+  }
+  & .pf-v5-c-card > .kc-form-panel__body {
+    padding: 0;
   }
   & .pf-v5-c-card__title,
   & .pf-v5-c-card__title-text {

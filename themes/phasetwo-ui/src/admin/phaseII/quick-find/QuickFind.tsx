@@ -47,6 +47,12 @@ const SERVER_SEARCH_DELAY_MS = 250;
 /** Fallback delay before the background preload where requestIdleCallback is missing. */
 const PRELOAD_FALLBACK_MS = 1500;
 
+/**
+ * Row selected when the list changes. With no query the agent row sits on
+ * top, so selection starts on the first destination under it.
+ */
+const firstRow = (query: string) => (query.trim() ? 0 : 1);
+
 const IS_MAC =
   typeof navigator !== "undefined" &&
   /mac|iphone|ipad/i.test(navigator.platform || navigator.userAgent);
@@ -114,8 +120,72 @@ const SECTION_ACCESS: Partial<Record<Section, keyof RealmIndexContext["can"]>> =
     Groups: "groups",
     "Identity providers": "identityProviders",
     "Authentication flows": "flows",
+    "Required actions": "requiredActions",
     "User federation": "federation",
   };
+
+/* ---- landing on a field ---------------------------------------------------
+ * After navigating, bring the picked field into view. The page renders
+ * asynchronously (lazy routes, data loads), so this polls briefly for an
+ * element whose text is the field's label: a sub-tab is clicked, anything
+ * else (form label, panel title, table cell) is scrolled to the middle of the
+ * screen and flashed.
+ */
+
+const FOCUS_TIMEOUT_MS = 4000;
+const FOCUS_POLL_MS = 120;
+const FLASH_MS = 2200;
+
+function flash(el: Element) {
+  el.classList.remove("p2-qf-flash");
+  // Restart the animation if the same element is picked twice in a row.
+  void (el as HTMLElement).offsetWidth;
+  el.classList.add("p2-qf-flash");
+  setTimeout(() => el.classList.remove("p2-qf-flash"), FLASH_MS);
+}
+
+function focusOnPage(text: string) {
+  const target = text.trim().toLowerCase();
+  const started = Date.now();
+  const same = (el: Element) => el.textContent?.trim().toLowerCase() === target;
+
+  const attempt = () => {
+    const main = document.querySelector("main") ?? document.body;
+
+    const tab = [
+      ...main.querySelectorAll<HTMLElement>(".pf-v5-c-tabs__link"),
+    ].find(same);
+    if (tab) {
+      const current = tab
+        .closest(".pf-v5-c-tabs__item")
+        ?.classList.contains("pf-m-current");
+      if (!current) tab.click();
+      tab.scrollIntoView({ block: "nearest" });
+      flash(tab);
+      return true;
+    }
+
+    const match = [
+      ...main.querySelectorAll<HTMLElement>(
+        ".pf-v5-c-form__label-text, .kc-form-panel__title, .pf-v5-c-card__title-text, .pf-v5-c-title, td",
+      ),
+    ].find(same);
+    if (match) {
+      const box =
+        match.closest(".pf-v5-c-form__group, tr, .pf-v5-c-card") ?? match;
+      box.scrollIntoView({ block: "center", behavior: "smooth" });
+      flash(box);
+      return true;
+    }
+    return false;
+  };
+
+  const tick = () => {
+    if (attempt() || Date.now() - started > FOCUS_TIMEOUT_MS) return;
+    setTimeout(tick, FOCUS_POLL_MS);
+  };
+  setTimeout(tick, FOCUS_POLL_MS);
+}
 
 /* ---- access, the same rule the nav uses ---------------------------------- */
 
@@ -179,38 +249,6 @@ export function QuickFind() {
 
   /* ---- index ------------------------------------------------------------ */
 
-  const staticItems = useMemo(
-    () =>
-      buildStaticItems({
-        realm,
-        isMasterRealm: realm === environment.masterRealm,
-        canSeePage,
-        t,
-        flags: {
-          organizations: organizationsOn,
-          // Same gate as the Workflows nav item.
-          workflows:
-            hasSomeAccess("realm-admin", "admin") &&
-            isFeatureEnabled(Feature.Workflows),
-          permissions:
-            isFeatureEnabled(Feature.AdminFineGrainedAuthzV2) &&
-            !!realmRepresentation?.adminPermissionsEnabled,
-          phaseTwoOrgs: phaseTwoOrgsOn,
-        },
-      }),
-    [
-      realm,
-      environment.masterRealm,
-      canSeePage,
-      organizationsOn,
-      phaseTwoOrgsOn,
-      hasSomeAccess,
-      isFeatureEnabled,
-      realmRepresentation?.adminPermissionsEnabled,
-      t,
-    ],
-  );
-
   const indexContext = useMemo<RealmIndexContext>(
     () => ({
       adminClient,
@@ -225,6 +263,7 @@ export function QuickFind() {
         groups: canSeePage("/groups"),
         identityProviders: canSeePage("/identity-providers"),
         flows: canSeePage("/authentication"),
+        requiredActions: canSeePage("/authentication"),
         federation: canSeePage("/user-federation"),
         organizations: organizationsOn && canSeePage("/organizations"),
         phaseTwoOrgs: phaseTwoOrgsOn,
@@ -282,6 +321,54 @@ export function QuickFind() {
 
   const loading = open && !realmIndex;
 
+  // clientIds in the realm, so extension rows that need a client (the admin
+  // portal, the IdP wizard) only show where that extension is installed.
+  const clientIds = useMemo(
+    () =>
+      new Set(
+        (realmIndex?.items ?? [])
+          .filter((i) => i.section === "Clients")
+          .map((i) => i.label),
+      ),
+    [realmIndex],
+  );
+
+  const staticItems = useMemo(
+    () =>
+      buildStaticItems({
+        realm,
+        isMasterRealm: realm === environment.masterRealm,
+        canSeePage,
+        t,
+        serverBaseUrl: environment.serverBaseUrl,
+        clientIds,
+        flags: {
+          organizations: organizationsOn,
+          // Same gate as the Workflows nav item.
+          workflows:
+            hasSomeAccess("realm-admin", "admin") &&
+            isFeatureEnabled(Feature.Workflows),
+          permissions:
+            isFeatureEnabled(Feature.AdminFineGrainedAuthzV2) &&
+            !!realmRepresentation?.adminPermissionsEnabled,
+          phaseTwoOrgs: phaseTwoOrgsOn,
+        },
+      }),
+    [
+      realm,
+      environment.masterRealm,
+      canSeePage,
+      organizationsOn,
+      phaseTwoOrgsOn,
+      hasSomeAccess,
+      isFeatureEnabled,
+      realmRepresentation?.adminPermissionsEnabled,
+      t,
+      environment.serverBaseUrl,
+      clientIds,
+    ],
+  );
+
   // Server search for collections too large to preload. Hits
   // are kept with the query they answer, so stale hits are simply ignored.
   const [server, setServer] = useState<{
@@ -313,7 +400,13 @@ export function QuickFind() {
     if (q === "") {
       const staticIds = new Set(staticItems.map((i) => i.id));
       const recent = readRecent(adminId, realm).filter((item) => {
-        if (item.section === "Pages" || item.section === "Settings") {
+        if (
+          item.section === "Pages" ||
+          item.section === "Settings" ||
+          item.section === "Fields" ||
+          item.section === "Extensions" ||
+          item.section === "Docs"
+        ) {
           return staticIds.has(item.id);
         }
         if (item.section === "Organizations") {
@@ -325,7 +418,10 @@ export function QuickFind() {
         return !!need && indexContext.can[need];
       });
       const pages = staticItems.filter((i) => i.section === "Pages");
+      // The agent row leads, so it's in view the moment the dialog opens; the
+      // first destination below it starts selected (see firstRow).
       return [
+        { kind: "agent", heading: t("quickFindPhaseTwo") },
         ...recent.map((item, i) => ({
           kind: "item" as const,
           item,
@@ -336,7 +432,6 @@ export function QuickFind() {
           item,
           heading: i === 0 ? t("quickFindGoTo") : undefined,
         })),
-        { kind: "agent", heading: t("quickFindPhaseTwo") },
       ];
     }
 
@@ -356,8 +451,8 @@ export function QuickFind() {
       item,
       heading: i === 0 ? t("results") : undefined,
     }));
-    result.push({ kind: "docs", heading: t("quickFindMore") });
-    result.push({ kind: "agent" });
+    result.push({ kind: "agent", heading: t("quickFindMore") });
+    result.push({ kind: "docs" });
     return result;
   }, [
     query,
@@ -374,7 +469,7 @@ export function QuickFind() {
 
   const show = useCallback(() => {
     returnFocus.current = document.activeElement as HTMLElement | null;
-    setActive(0);
+    setActive(firstRow(""));
     setOpen(true);
     refresh();
   }, [refresh]);
@@ -421,7 +516,12 @@ export function QuickFind() {
     (item: QuickFindItem) => {
       pushRecent(adminId, realm, item);
       close();
-      navigate(item.to);
+      if (item.to) {
+        navigate(item.to);
+        if (item.focus) focusOnPage(item.focus);
+      } else if (item.href) {
+        window.open(item.href, "_blank", "noopener");
+      }
     },
     [adminId, realm, close, navigate],
   );
@@ -516,7 +616,7 @@ export function QuickFind() {
                   value={search}
                   onChange={(e) => {
                     setSearch(e.target.value);
-                    setActive(0);
+                    setActive(firstRow(e.target.value));
                   }}
                   onKeyDown={onInputKeyDown}
                   placeholder={t("quickFindPlaceholder")}
@@ -651,7 +751,7 @@ function RowBody({
           <span className="p2-qf__context"> {item.context}</span>
         )}
       </span>
-      {item.docsUrl && (
+      {item.docsUrl && item.docsUrl !== item.href && (
         <a
           className="p2-qf__docs"
           href={item.docsUrl}
@@ -663,7 +763,10 @@ function RowBody({
           {t("quickFindDocs")} ↗
         </a>
       )}
-      <span className="p2-qf__badge">{t(SECTION_BADGE_KEY[item.section])}</span>
+      <span className="p2-qf__badge">
+        {t(SECTION_BADGE_KEY[item.section])}
+        {item.href && !item.to ? " ↗" : ""}
+      </span>
     </>
   );
 }

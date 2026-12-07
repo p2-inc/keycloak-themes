@@ -4,6 +4,9 @@ import type { Path } from "react-router-dom";
 export const SECTIONS = [
   "Pages",
   "Settings",
+  "Fields",
+  "Required actions",
+  "Extensions",
   "Clients",
   "Client scopes",
   "Realm roles",
@@ -12,6 +15,7 @@ export const SECTIONS = [
   "Authentication flows",
   "User federation",
   "Organizations",
+  "Docs",
 ] as const;
 
 export type Section = (typeof SECTIONS)[number];
@@ -23,6 +27,9 @@ export type Section = (typeof SECTIONS)[number];
 export const SECTION_BADGE_KEY: Record<Section, string> = {
   Pages: "quickFindPage",
   Settings: "quickFindSetting",
+  Fields: "quickFindField",
+  "Required actions": "quickFindRequiredAction",
+  Extensions: "quickFindExtension",
   Clients: "client",
   "Client scopes": "clientScope",
   "Realm roles": "quickFindRealmRole",
@@ -31,6 +38,7 @@ export const SECTION_BADGE_KEY: Record<Section, string> = {
   "Authentication flows": "quickFindFlow",
   "User federation": "userFederation",
   Organizations: "organization",
+  Docs: "quickFindDocs",
 };
 
 export type QuickFindItem = {
@@ -48,8 +56,16 @@ export type QuickFindItem = {
   altLabels?: string[];
   /** Extra words that should find this row ("smtp" finds the Email tab). */
   keywords: string[];
-  /** In-app destination. */
-  to: Partial<Path>;
+  /** In-app destination. Rows without one open `href` in a new tab. */
+  to?: Partial<Path>;
+  /** External destination (docs, the admin portal, the IdP wizard). */
+  href?: string;
+  /**
+   * Text of a field, sub-tab or table row to bring into view after
+   * navigating: a sub-tab is clicked, anything else is scrolled to and
+   * highlighted.
+   */
+  focus?: string;
   /** Documentation for this page, offered as a secondary action. */
   docsUrl?: string;
 };

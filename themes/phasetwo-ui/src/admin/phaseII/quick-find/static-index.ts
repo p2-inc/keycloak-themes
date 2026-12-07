@@ -1,4 +1,6 @@
 import helpUrls from "../../help-urls";
+import { DOCS, EXTENSIONS, docsUrl } from "./docs";
+import { FIELDS, TAB_CONTEXT_KEYS } from "./fields";
 import type { QuickFindItem } from "./types";
 
 /**
@@ -571,6 +573,13 @@ export type StaticIndexOptions = {
   canSeePage: (path: string) => boolean;
   /** i18next `t` for the console's message bundle. */
   t: (key: string) => string;
+  /** Keycloak server base URL, for links to realm apps (admin portal, wizard). */
+  serverBaseUrl: string;
+  /**
+   * clientIds in the realm, from the realm index. Extension rows that need a
+   * client (the admin portal, the IdP wizard) wait for it.
+   */
+  clientIds?: Set<string>;
 };
 
 export function buildStaticItems({
@@ -579,6 +588,8 @@ export function buildStaticItems({
   flags,
   canSeePage,
   t,
+  serverBaseUrl,
+  clientIds,
 }: StaticIndexOptions): QuickFindItem[] {
   const base = `/${encodeURIComponent(realm)}`;
   const translate = (key: string | undefined, fallback: string) => {
@@ -587,7 +598,11 @@ export function buildStaticItems({
     // A missing key comes back as the key itself.
     return value && value !== key ? value : fallback;
   };
-  return [...PAGES, ...SETTINGS]
+  // English label stays searchable, and ranks like the label, in every locale.
+  const alt = (label: string, english: string) =>
+    label !== english ? [english] : undefined;
+
+  const pages: QuickFindItem[] = [...PAGES, ...SETTINGS]
     .filter((entry) => !entry.masterOnly || isMasterRealm)
     .filter((entry) => !entry.flag || flags[entry.flag])
     .filter((entry) => canSeePage(entry.page ?? entry.path))
@@ -601,8 +616,7 @@ export function buildStaticItems({
         label,
         section: entry.page ? "Settings" : "Pages",
         context,
-        // English label and page name stay searchable in every locale.
-        altLabels: label !== entry.label ? [entry.label] : undefined,
+        altLabels: alt(label, entry.label),
         keywords: [
           ...(entry.keywords ?? []),
           ...(entry.context && context !== entry.context
@@ -613,4 +627,64 @@ export function buildStaticItems({
         docsUrl: entry.docsUrl,
       };
     });
+
+  const fields: QuickFindItem[] = FIELDS.filter((f) => canSeePage(f.page)).map(
+    (f) => {
+      const label = translate(f.key, f.label);
+      const [pageKey, tabKey] = TAB_CONTEXT_KEYS[f.path] ?? ["", ""];
+      const pageName = translate(pageKey, "");
+      const tabName = tabKey ? translate(tabKey, "") : "";
+      // A Styles tab is itself the destination; anything else is a field or
+      // sub-tab on the page, found by its label once the page has rendered.
+      const isTab = f.path.startsWith("/ext-styles/");
+      return {
+        id: `field${f.path}.${f.key}`,
+        label: isTab ? `${pageName} › ${label}` : label,
+        section: "Fields",
+        context: isTab
+          ? undefined
+          : [pageName, tabName].filter(Boolean).join(" › "),
+        altLabels: alt(label, f.label),
+        keywords: f.keywords ?? [],
+        to: { pathname: `${base}${f.path}` },
+        focus: isTab ? undefined : label,
+        docsUrl: f.docsUrl,
+      };
+    },
+  );
+
+  const realmBase = `${serverBaseUrl.replace(/\/$/, "")}/realms/${encodeURIComponent(realm)}/`;
+  const extensions: QuickFindItem[] = EXTENSIONS.filter(
+    (e) => !e.page || canSeePage(e.page),
+  )
+    .filter((e) => !e.requiresClientId || clientIds?.has(e.requiresClientId))
+    .map((e) => {
+      const label = translate(e.key, e.label);
+      return {
+        id: e.id,
+        label,
+        section: "Extensions",
+        context: translate("quickFindPhaseTwo", "Phase Two"),
+        altLabels: alt(label, e.label),
+        keywords: e.keywords,
+        to: e.path ? { pathname: `${base}${e.path}` } : undefined,
+        href: e.path
+          ? undefined
+          : e.realmApp
+            ? `${realmBase}${e.realmApp}`
+            : e.docsUrl,
+        docsUrl: e.docsUrl,
+      };
+    });
+
+  const docs: QuickFindItem[] = DOCS.map((d) => ({
+    id: d.id,
+    label: d.label,
+    section: "Docs",
+    context: "phasetwo.io",
+    keywords: d.keywords,
+    href: docsUrl(d.path),
+  }));
+
+  return [...pages, ...fields, ...extensions, ...docs];
 }

@@ -233,3 +233,48 @@
 .p2-qf__footer-users {
   margin-inline-start: auto;
 }
+
+/* ---- masthead placement ---------------------------------------------------
+ * The masthead wraps each toolbar item in an outer, right-aligned item with
+ * an auto start margin, so the search field's wrapper and the stats wrapper
+ * split the free space and the field floated mid-bar. Drop the auto margin
+ * on the wrappers after the field's, so it sits at the right beside the
+ * stats, help and account menu.
+ */
+.pf-v5-c-masthead
+  .pf-v5-c-toolbar__item:has(.p2-qf-trigger)
+  ~ .pf-v5-c-toolbar__item.pf-m-align-right {
+  margin-inline-start: 0;
+}
+
+/* ---- field highlight after a jump ---------------------------------------- */
+
+.p2-qf-flash {
+  border-radius: var(--p2-radius, 6px);
+  animation: p2-qf-flash 2.2s ease-out;
+}
+
+@keyframes p2-qf-flash {
+  0%,
+  35% {
+    background-color: color-mix(
+      in srgb,
+      var(--p2-primary, #06c) 14%,
+      transparent
+    );
+    box-shadow: 0 0 0 6px
+      color-mix(in srgb, var(--p2-primary, #06c) 14%, transparent);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .p2-qf-flash {
+    animation-duration: 0.01s;
+    outline: 2px solid var(--p2-primary, #06c);
+    outline-offset: 4px;
+  }
+}

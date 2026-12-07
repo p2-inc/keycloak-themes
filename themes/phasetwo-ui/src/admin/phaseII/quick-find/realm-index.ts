@@ -49,6 +49,7 @@ export type RealmIndexKind =
   | "groups"
   | "identityProviders"
   | "flows"
+  | "requiredActions"
   | "federation"
   | "organizations"
   | "phaseTwoOrgs";
@@ -319,6 +320,33 @@ const LOADERS: Loader[] = [
           ["flow", "authentication"],
         ),
       );
+    },
+  },
+  {
+    kind: "requiredActions",
+    // Required actions differ by realm and by installed extensions (magic
+    // link, org invitations), so they are read rather than listed. A row opens
+    // the Required actions tab with that action highlighted.
+    load: async ({ realm, authFetch }) => {
+      const res = await authFetch(
+        `admin/realms/${encodeURIComponent(realm)}/authentication/required-actions`,
+      );
+      if (!res.ok) return [];
+      const actions: { alias?: string; name?: string; enabled?: boolean }[] =
+        await res.json();
+      return actions.map((a) => ({
+        ...item(
+          "Required actions",
+          a.alias!,
+          a.name ?? a.alias!,
+          {
+            pathname: `/${encodeURIComponent(realm)}/authentication/required-actions`,
+          },
+          a.alias,
+          ["required action", a.enabled ? "enabled" : "disabled"],
+        ),
+        focus: a.name ?? a.alias,
+      }));
     },
   },
   {

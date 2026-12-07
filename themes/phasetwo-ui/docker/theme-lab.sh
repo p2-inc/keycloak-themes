@@ -146,10 +146,12 @@ up() {
 
 Theme lab is running.
 
-  Admin console  $(base_url)/admin/master/console/
+  Admin console  $(base_url)/admin/master/console/?p2-theme-lab=1
   Login          admin / $ADMIN_PASSWORD
 
-Use the "Theme lab" button (bottom right) to switch styles. The imported
+Use the "Theme lab" button (bottom right) to switch styles. The link turns
+the lab on in that browser; ?p2-theme-lab=0 turns it off. Without it the
+console shows the shipped style (Edge). The imported
 "phasetwo-ui" realm has sample data; pick it from the realm selector.
 EOF
   if [[ "$HOST" != localhost ]]; then

@@ -1,0 +1,280 @@
+/*
+ * Quick find. Colors come from the admin style tokens (theme-variants.css)
+ * with PatternFly fallbacks, so the dialog follows Edge, Ledger and Vault and
+ * still looks right in Classic, where the --p2-* tokens are not set.
+ */
+
+.p2-qf-trigger,
+.p2-qf {
+  --qf-bg: var(--p2-surface, var(--pf-v5-global--BackgroundColor--100, #fff));
+  --qf-fg: var(--p2-fg, var(--pf-v5-global--Color--100, #151515));
+  --qf-muted: var(--p2-fg-muted, var(--pf-v5-global--Color--200, #6a6e73));
+  --qf-border: var(--p2-border, var(--pf-v5-global--BorderColor--100, #d2d2d2));
+  --qf-hover: var(
+    --p2-surface-2,
+    var(--pf-v5-global--BackgroundColor--200, #f0f0f0)
+  );
+  --qf-accent: var(--p2-primary, var(--pf-v5-global--primary-color--100, #06c));
+  --qf-radius: var(--p2-radius, 6px);
+  --qf-radius-lg: var(--p2-radius-lg, 10px);
+  --qf-font: var(
+    --p2-font,
+    var(--pf-v5-global--FontFamily--text, system-ui, sans-serif)
+  );
+}
+
+/* ---- masthead trigger ---------------------------------------------------- */
+
+.p2-qf-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 200px;
+  margin-inline-end: 12px;
+  padding: 5px 6px 5px 10px;
+  border-radius: var(--qf-radius);
+  border: 1px solid
+    color-mix(in srgb, var(--p2-masthead-fg, #fff) 16%, transparent);
+  background: color-mix(in srgb, var(--p2-masthead-fg, #fff) 6%, transparent);
+  color: color-mix(in srgb, var(--p2-masthead-fg, #fff) 72%, transparent);
+  font: 13px/1.2 var(--qf-font);
+  cursor: pointer;
+}
+.p2-qf-trigger:hover {
+  background: color-mix(in srgb, var(--p2-masthead-fg, #fff) 11%, transparent);
+  color: var(--p2-masthead-fg, #fff);
+}
+.p2-qf-trigger:focus-visible {
+  outline: 2px solid var(--qf-accent);
+  outline-offset: 2px;
+}
+.p2-qf-trigger__label {
+  flex: 1;
+  text-align: start;
+}
+.p2-qf-trigger .p2-qf-kbd {
+  color: inherit;
+  border-color: color-mix(
+    in srgb,
+    var(--p2-masthead-fg, #fff) 20%,
+    transparent
+  );
+  background: transparent;
+}
+
+.p2-qf-glyph {
+  flex: none;
+}
+
+.p2-qf-kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 1px 5px;
+  border: 1px solid var(--qf-border);
+  border-radius: 4px;
+  background: var(--qf-hover);
+  color: var(--qf-muted);
+  font: 11px/1.4
+    var(--pf-v5-global--FontFamily--monospace, ui-monospace, monospace);
+  text-align: center;
+}
+
+@media (max-width: 1100px) {
+  .p2-qf-trigger {
+    min-width: 0;
+  }
+  .p2-qf-trigger__label,
+  .p2-qf-trigger .p2-qf-kbd {
+    display: none;
+  }
+}
+
+/* ---- dialog -------------------------------------------------------------- */
+
+.p2-qf-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 12vh 16px 16px;
+  background: rgb(0 0 0 / 0.45);
+}
+
+.p2-qf {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, 100%);
+  max-height: min(560px, 76vh);
+  overflow: hidden;
+  border: 1px solid var(--qf-border);
+  border-radius: var(--qf-radius-lg);
+  background: var(--qf-bg);
+  color: var(--qf-fg);
+  font: 14px/1.4 var(--qf-font);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.35);
+}
+
+.p2-qf__search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--qf-border);
+  color: var(--qf-muted);
+}
+.p2-qf__input {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--qf-fg);
+  font: 15px/1.4 var(--qf-font);
+}
+.p2-qf__input::placeholder {
+  color: var(--qf-muted);
+}
+.p2-qf__loading {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.p2-qf__list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.p2-qf__heading {
+  padding: 10px 10px 4px;
+  color: var(--qf-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.p2-qf__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--qf-radius);
+  cursor: pointer;
+}
+.p2-qf__row.is-active {
+  background: var(--qf-hover);
+  box-shadow: inset 2px 0 0 var(--qf-accent);
+}
+
+.p2-qf__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.p2-qf__label.is-strong {
+  color: var(--qf-accent);
+}
+.p2-qf__context {
+  margin-inline-start: 6px;
+  color: var(--qf-muted);
+  font-weight: 400;
+}
+
+.p2-qf__badge {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid var(--qf-border);
+  border-radius: 999px;
+  color: var(--qf-muted);
+  font-size: 11px;
+}
+
+.p2-qf__docs {
+  flex: none;
+  visibility: hidden;
+  color: var(--qf-accent);
+  font-size: 12px;
+  text-decoration: none;
+}
+.p2-qf__row.is-active .p2-qf__docs,
+.p2-qf__row:hover .p2-qf__docs {
+  visibility: visible;
+}
+.p2-qf__docs:hover {
+  text-decoration: underline;
+}
+
+.p2-qf__empty {
+  margin: 0;
+  padding: 14px 10px 6px;
+  color: var(--qf-muted);
+}
+
+.p2-qf__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--qf-border);
+  color: var(--qf-muted);
+  font-size: 12px;
+}
+.p2-qf__footer .p2-qf-kbd {
+  margin-inline-end: 3px;
+}
+.p2-qf__footer-users {
+  margin-inline-start: auto;
+}
+
+/* ---- masthead placement ---------------------------------------------------
+ * The masthead wraps each toolbar item in an outer, right-aligned item with
+ * an auto start margin, so the search field's wrapper and the stats wrapper
+ * split the free space and the field floated mid-bar. Drop the auto margin
+ * on the wrappers after the field's, so it sits at the right beside the
+ * stats, help and account menu.
+ */
+.pf-v5-c-masthead
+  .pf-v5-c-toolbar__item:has(.p2-qf-trigger)
+  ~ .pf-v5-c-toolbar__item.pf-m-align-right {
+  margin-inline-start: 0;
+}
+
+/* ---- field highlight after a jump ---------------------------------------- */
+
+.p2-qf-flash {
+  border-radius: var(--p2-radius, 6px);
+  animation: p2-qf-flash 2.2s ease-out;
+}
+
+@keyframes p2-qf-flash {
+  0%,
+  35% {
+    background-color: color-mix(
+      in srgb,
+      var(--p2-primary, #06c) 14%,
+      transparent
+    );
+    box-shadow: 0 0 0 6px
+      color-mix(in srgb, var(--p2-primary, #06c) 14%, transparent);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .p2-qf-flash {
+    animation-duration: 0.01s;
+    outline: 2px solid var(--p2-primary, #06c);
+    outline-offset: 4px;
+  }
+}

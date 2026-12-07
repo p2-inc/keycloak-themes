@@ -69,6 +69,11 @@ When a new Keycloak version is released, the Phase II customizations need to be 
   - A tab to allow setting and configuring the realm settings.
   - Needs to be imported and added as a tab in `../realm-settings/RealmSettingsTabs.tsx`
   - Add `attributes` as a tab option to the type def in `../realm-settings/routes/RealmSettings.tsx`
+- Quick find (`phaseII/quick-find`)
+  - ⌘K / Ctrl K or `/` opens a search over pages, settings tabs and the realm's clients, client scopes, roles, groups, identity providers, flows, user federation and organizations. Users are not searched; the Users page is offered instead. Rows link to docs (⇧↵), and an "Ask your agent" row copies a Keycloak Skills / Phase Two MCP prompt.
+  - `PageHeader.tsx` mounts `<QuickFind />` as the first masthead toolbar item.
+  - Pages and settings are a static list in `static-index.ts` (with search keywords); add new nav items or tabs there, with their message key in `LABEL_KEYS`. Fields inside tabs (realm settings, Authentication > Policies, Styles) are in `fields.ts`; picking one opens the tab and highlights the field by its rendered label, so when Keycloak adds or renames a field, update that list. Phase Two extensions and docs pages are in `docs.ts`. Labels use Keycloak's own message keys where one exists; quick find's own strings are the `quickFind*` keys in `i18n/messages_*_override.properties`.
+  - Realm data is preloaded in the background once the console is idle after a realm loads (`realm-index.ts`), up to 500 rows per collection; larger collections are also searched on the server. Requests use the admin's own token and are only made for collections whose nav page the admin can see; the cache is keyed by admin, realm and that access set.
 - Help URLs
   - In the `/js/apps/admin-ui/src/help-urls.ts` file import `PhaseTwoHelpUrls` and spread it into the object
 - In the `/js/apps/admin-ui/src/identity-providers/IdentityProviderSection.tsx` file, update the `OrganizationLink` function to use the function to create a Phase Two Org link.
@@ -82,6 +87,7 @@ When a new Keycloak version is released, the Phase II customizations need to be 
 - **access** — `ExtendedAccessType` extending KC's `AccessType` with org permissions
 - **user** — `UserOrgs` tab component for the user details view, and the exact-match user lookup (`user-lookup.ts`, `UserLookup.tsx`)
 - **realm-settings** — Realm attributes tab component
+- **quick-find** — ⌘K quick find dialog, its static index, realm-data loader and ranking
 
 ## Building
 

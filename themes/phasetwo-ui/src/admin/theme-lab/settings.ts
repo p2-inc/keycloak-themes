@@ -4,6 +4,10 @@
  * Every option is applied as a data attribute on <html>, and the stylesheets in
  * ../theme-variants.css key off those attributes. Nothing here touches the
  * admin-ui React tree, so no page has to be ejected to change the look.
+ *
+ * The console ships in the Edge style (DEFAULTS). The Theme lab panel, which
+ * switches between the styles and knobs for evaluation, is off unless it is
+ * turned on in the browser with `?p2-theme-lab=1` (see themeLabEnabled).
  */
 
 export type Option = { value: string; label: string };
@@ -127,6 +131,23 @@ export const DEFAULTS: Settings = {
 };
 
 const STORAGE_KEY = "p2-admin-theme-lab";
+const LAB_FLAG_KEY = "p2-admin-theme-lab-enabled";
+
+/**
+ * Whether the Theme lab is on in this browser. `?p2-theme-lab=1` (before the
+ * `#`) turns it on and remembers that; `?p2-theme-lab=0` turns it off again.
+ * docker/theme-lab.sh prints a console link with the flag set.
+ */
+export function themeLabEnabled(): boolean {
+  const param = new URLSearchParams(location.search).get("p2-theme-lab");
+  try {
+    if (param === "1") localStorage.setItem(LAB_FLAG_KEY, "1");
+    if (param === "0") localStorage.removeItem(LAB_FLAG_KEY);
+    return localStorage.getItem(LAB_FLAG_KEY) === "1";
+  } catch {
+    return param === "1";
+  }
+}
 const DARK_CLASS = "pf-v5-theme-dark";
 
 function isValid(key: SettingKey, value: unknown): value is string {
@@ -137,9 +158,14 @@ function isValid(key: SettingKey, value: unknown): value is string {
   );
 }
 
-/** Stored settings, overridden by `?p2-style=edge&p2-mode=dark…` in the URL. */
+/**
+ * The settings to apply. Without the Theme lab that is always DEFAULTS, so a
+ * choice saved while evaluating styles never sticks to a normal session. With
+ * the lab on: stored settings, overridden by `?p2-style=edge&p2-mode=dark…`.
+ */
 export function loadSettings(): Settings {
   const settings = { ...DEFAULTS };
+  if (!themeLabEnabled()) return settings;
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
     for (const { key } of SETTINGS) {

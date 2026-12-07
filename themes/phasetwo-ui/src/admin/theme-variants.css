@@ -780,6 +780,9 @@
     overflow: clip;
     width: calc(100% - 2 * var(--p2-table-inset, 0px));
     margin-inline: var(--p2-table-inset, 0px);
+    /* Keep the box off the divider under the toolbar and the pagination
+       below, instead of butting its border against them. */
+    margin-block: var(--p2-table-gap, 0px);
   }
 
   /* --- Buttons ---------------------------------------------------------- */
@@ -1087,6 +1090,7 @@
 /* Edge: tables and cards inset from the page edge; segmented tabs. */
 :root[data-p2-style="edge"] {
   --p2-table-inset: var(--pf-v5-global--spacer--lg);
+  --p2-table-gap: var(--pf-v5-global--spacer--md);
 }
 :root[data-p2-style="edge"] .pf-v5-c-tabs:not(.pf-m-vertical) {
   width: fit-content;
@@ -1131,6 +1135,7 @@
 /* Vault: framed table inset, accent underline on tabs. */
 :root[data-p2-style="vault"] {
   --p2-table-inset: var(--pf-v5-global--spacer--lg);
+  --p2-table-gap: var(--pf-v5-global--spacer--md);
 }
 :root[data-p2-style="vault"] .pf-v5-c-table__thead .pf-v5-c-table__th,
 :root[data-p2-style="vault"] .pf-v5-c-table thead th {

@@ -9,17 +9,20 @@
  * and saving still go through the stock admin REST endpoints (POST as YAML, PUT as JSON).
  */
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActionGroup,
   AlertVariant,
   Bullseye,
   Button,
+  Modal,
+  ModalVariant,
   PageSection,
   Spinner,
+  Tooltip,
 } from "@patternfly/react-core";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useBlocker, useNavigate } from "react-router-dom";
 import yaml from "yaml";
 import { useAdminClient } from "../admin-client";
 import { useAlerts, useFetch } from "../../shared/keycloak-ui-shared";
@@ -35,6 +38,7 @@ import {
 } from "../phaseII/workflows/WorkflowBuilder";
 import { useWorkflowCatalog } from "../phaseII/workflows/useWorkflowCatalog";
 import { emptyWorkflow, parseWorkflow, type YamlResult } from "../phaseII/workflows/model";
+import { lineDiff } from "../phaseII/workflows/diff";
 
 export default function WorkflowDetailForm() {
   const { adminClient } = useAdminClient();
@@ -52,7 +56,9 @@ export default function WorkflowDetailForm() {
   const [current, setCurrent] = useState<YamlResult>();
   const [savedYaml, setSavedYaml] = useState<string>();
   const [saving, setSaving] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const loads = useRef(0);
+  const leaving = useRef(false);
 
   useFetch(
     async () => {
@@ -69,7 +75,7 @@ export default function WorkflowDetailForm() {
         return;
       }
       if (wf && mode === "copy") {
-        setWorkflow({ ...wf, name: `${wf.name} -- ${t("copy")}` });
+        setWorkflow({ ...wf, name: t("copyOf", { name: wf.name }) });
         return;
       }
       setWorkflow(wf);
@@ -96,7 +102,24 @@ export default function WorkflowDetailForm() {
     setSavedYaml((s) => (s === undefined ? result.yaml : s));
   }, []);
 
-  const dirty = !!current && savedYaml !== undefined && current.yaml !== savedYaml;
+  const dirty = !readOnly && !!current && savedYaml !== undefined && current.yaml !== savedYaml;
+  const errors = current?.issues.filter((i) => i.level === "error").length ?? 0;
+
+  // Leaving with unsaved changes asks first: in-app navigation through the router's blocker,
+  // reloads and closing the tab through the browser's own prompt.
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname,
+  );
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
 
   const save = async () => {
     if (!current) return;
@@ -111,12 +134,14 @@ export default function WorkflowDetailForm() {
       } else {
         await adminClient.workflows.createAsYaml({ realm, yaml: current.yaml });
         addAlert(t("workflowCreated"), AlertVariant.success);
+        leaving.current = true;
         navigate(toWorkflows({ realm }));
       }
     } catch (error) {
       addError(mode === "update" ? "workflowUpdateError" : "workflowCreateError", error);
     } finally {
       setSaving(false);
+      setReviewing(false);
     }
   };
 
@@ -132,10 +157,29 @@ export default function WorkflowDetailForm() {
     update: "updateWorkflowDetails",
   };
 
+  const blockedReason = !current
+    ? undefined
+    : errors > 0
+      ? t("wfbFixErrorsFirst", { count: errors })
+      : mode !== "copy" && !dirty
+        ? t("wfbNoChanges")
+        : undefined;
+
+  const saveButton = (
+    <Button
+      data-testid="save"
+      onClick={() => (mode === "update" ? setReviewing(true) : save())}
+      isLoading={saving}
+      isAriaDisabled={saving || !current || !!blockedReason}
+    >
+      {mode === "update" ? t("wfbReviewAndSave") : t("create")}
+    </Button>
+  );
+
   return (
     <>
       <ViewHeader titleKey={titlekeyMap[mode]} subKey={subkeyMap[mode]} />
-      <PageSection variant="light">
+      <PageSection variant="light" className="wfb-page">
         {initial && catalog ? (
           <WorkflowBuilder
             key={initial.key}
@@ -143,6 +187,8 @@ export default function WorkflowDetailForm() {
             lookups={lookups}
             initial={initial.graph}
             readOnly={readOnly}
+            allowExamples={mode !== "update"}
+            realm={realm}
             onChange={onChange}
           />
         ) : (
@@ -150,17 +196,15 @@ export default function WorkflowDetailForm() {
             <Spinner aria-label={t("loading")} />
           </Bullseye>
         )}
-        <ActionGroup className="pf-v5-u-mt-lg">
-          {!readOnly && (
-            <Button
-              data-testid="save"
-              onClick={save}
-              isLoading={saving}
-              isDisabled={saving || !current || (mode === "create" && !dirty)}
-            >
-              {mode === "update" ? t("save") : t("create")}
-            </Button>
-          )}
+      </PageSection>
+      <div className="wfb-actionbar">
+        <ActionGroup>
+          {!readOnly &&
+            (blockedReason && !saving ? (
+              <Tooltip content={blockedReason}>{saveButton}</Tooltip>
+            ) : (
+              saveButton
+            ))}
           {mode === "update" && (
             <Button
               data-testid="copy"
@@ -179,8 +223,55 @@ export default function WorkflowDetailForm() {
           >
             {t("cancel")}
           </Button>
+          {dirty && (
+            <span className="wfb-unsaved" data-testid="wfb-unsaved">
+              {t("wfbUnsavedChanges")}
+            </span>
+          )}
         </ActionGroup>
-      </PageSection>
+      </div>
+
+      <Modal
+        variant={ModalVariant.medium}
+        title={t("wfbReviewTitle")}
+        isOpen={reviewing}
+        onClose={() => setReviewing(false)}
+        actions={[
+          <Button key="save" data-testid="wfb-confirm-save" isLoading={saving} onClick={save}>
+            {t("save")}
+          </Button>,
+          <Button key="cancel" variant="link" onClick={() => setReviewing(false)}>
+            {t("cancel")}
+          </Button>,
+        ]}
+      >
+        <p className="pf-v5-u-mb-sm">{t("wfbReviewText")}</p>
+        <pre className="wfb-diff" data-testid="wfb-diff">
+          {lineDiff(savedYaml ?? "", current?.yaml ?? "").map((l, i) => (
+            <div key={i} className={`wfb-diff-${l.kind}`}>
+              <span className="wfb-diff-sign">{l.kind === "add" ? "+" : l.kind === "del" ? "-" : " "}</span>
+              {l.text}
+            </div>
+          ))}
+        </pre>
+      </Modal>
+
+      <Modal
+        variant={ModalVariant.small}
+        title={t("wfbLeaveTitle")}
+        isOpen={blocker.state === "blocked"}
+        onClose={() => blocker.reset?.()}
+        actions={[
+          <Button key="leave" variant="danger" data-testid="wfb-leave" onClick={() => blocker.proceed?.()}>
+            {t("wfbLeave")}
+          </Button>,
+          <Button key="stay" variant="link" data-testid="wfb-stay" onClick={() => blocker.reset?.()}>
+            {t("wfbStay")}
+          </Button>,
+        ]}
+      >
+        {t("wfbLeaveText")}
+      </Modal>
     </>
   );
 }

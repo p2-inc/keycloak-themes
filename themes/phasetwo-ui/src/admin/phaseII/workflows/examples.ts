@@ -1,14 +1,17 @@
 /** Starting points offered in the builder's Examples menu. Loading one replaces the canvas. */
 export interface WorkflowExample {
-  title: string;
-  description: string;
+  /** Message keys for the menu; the YAML itself stays in English, as an admin would write it. */
+  titleKey: string;
+  descriptionKey: string;
+  /** The empty starting point, left out of the empty-canvas suggestions. */
+  blank?: boolean;
   yaml: string;
 }
 
 export const EXAMPLES: WorkflowExample[] = [
   {
-    title: "Time-boxed contractor access",
-    description: "Grant a role on joining /Contractors, revoke it after 90 days, then disable.",
+    titleKey: "wfbExampleContractor",
+    descriptionKey: "wfbExampleContractorDesc",
     yaml: `name: Time-boxed contractor access
 on: user-group-membership-added(/Contractors)
 steps:
@@ -26,8 +29,8 @@ steps:
 `,
   },
   {
-    title: "Onboarding with password rotation",
-    description: "Welcome new users, then ask for a new password every 30 days.",
+    titleKey: "wfbExampleRotation",
+    descriptionKey: "wfbExampleRotationDesc",
     yaml: `name: Onboarding new users
 on: user-created
 steps:
@@ -47,8 +50,8 @@ steps:
 `,
   },
   {
-    title: "Onboarding new engineers",
-    description: "Welcome users in the engineering department and give them access.",
+    titleKey: "wfbExampleEngineers",
+    descriptionKey: "wfbExampleEngineersDesc",
     yaml: `name: Onboarding new engineers
 on: user-created
 if: has-user-attribute(department=engineering)
@@ -69,8 +72,8 @@ steps:
 `,
   },
   {
-    title: "Track inactive users",
-    description: "Remind users who stop logging in, then disable their account.",
+    titleKey: "wfbExampleInactive",
+    descriptionKey: "wfbExampleInactiveDesc",
     yaml: `name: Track inactive users
 on: user-authenticated
 concurrency:
@@ -98,8 +101,8 @@ steps:
 `,
   },
   {
-    title: "Temporary admin auto-removal",
-    description: "Revoke the admin role 8 days after it is granted, with a warning.",
+    titleKey: "wfbExampleTempAdmin",
+    descriptionKey: "wfbExampleTempAdminDesc",
     yaml: `name: Temporary admin auto-removal
 on: user-role-granted(admin)
 if: not has-user-attribute(permanent-admin=true)
@@ -120,8 +123,8 @@ steps:
 `,
   },
   {
-    title: "Scheduled sweep: offboard leavers",
-    description: "Daily sweep that disables terminated users and deletes them after 30 days.",
+    titleKey: "wfbExampleOffboard",
+    descriptionKey: "wfbExampleOffboardDesc",
     yaml: `name: Offboard leavers
 schedule:
   after: 1d
@@ -143,8 +146,9 @@ steps:
 `,
   },
   {
-    title: "Blank workflow",
-    description: "Start over with an empty canvas.",
+    titleKey: "wfbExampleBlank",
+    descriptionKey: "wfbExampleBlankDesc",
+    blank: true,
     yaml: `name: New workflow
 steps: []
 `,

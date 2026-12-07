@@ -19,6 +19,9 @@ export type ParamType =
 
 export type Lookup = "role" | "group" | "idp" | "client" | "required-action";
 
+/** Names in the realm, offered as suggestions and used to flag references that do not exist. */
+export type Lookups = Partial<Record<Lookup, string[]>>;
+
 export interface Argument {
   label: string;
   placeholder?: string;

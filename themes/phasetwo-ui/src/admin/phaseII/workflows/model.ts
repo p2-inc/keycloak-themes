@@ -1,6 +1,12 @@
 import type { Edge, Node } from "reactflow";
 import YAML, { isMap, isPair, isScalar, isSeq } from "yaml";
-import { DURATION_RE, PRIVILEGED_STEPS, resourceLabel, type Catalog } from "./catalog";
+import {
+  DURATION_RE,
+  PRIVILEGED_STEPS,
+  type Catalog,
+  type Lookup,
+  type Lookups,
+} from "./catalog";
 
 // ---------- node data ----------
 
@@ -214,10 +220,25 @@ export function walk(nodes: WfNode[], edges: Edge[]): ChainResult {
 
 // ---------- workflow -> YAML ----------
 
+/** A fix the checks panel offers next to an issue. */
+export type IssueAction =
+  | "focus-name"
+  | "add-trigger"
+  | "add-step"
+  | "add-condition"
+  | "fix-restart";
+
 export interface Issue {
   level: "error" | "warning" | "info";
-  message: string;
+  /** Message key; the message may use `code` spans. */
+  key: string;
+  values?: Record<string, string | number>;
+  /** Values that are themselves message keys, translated before interpolation. */
+  valueKeys?: Record<string, string>;
+  /** Text used verbatim instead of a key (a catalog note, already localized). */
+  text?: string;
   nodeId?: string;
+  action?: IssueAction;
 }
 
 export interface YamlResult {
@@ -228,6 +249,46 @@ export interface YamlResult {
   nodeLines: Map<string, [number, number]>;
   issues: Issue[];
   chain: ChainResult;
+}
+
+/** The lookup lists hold at most this many entries; a full list may be truncated. */
+export const LOOKUP_MAX = 500;
+
+const LOOKUP_KEYS: Record<Lookup, string> = {
+  role: "wfbIssueMissingRole",
+  group: "wfbIssueMissingGroup",
+  idp: "wfbIssueMissingIdp",
+  client: "wfbIssueMissingClient",
+  "required-action": "wfbIssueMissingRequiredAction",
+};
+
+const listValues = (v: string) =>
+  v
+    .replace(/^\[|\]$/g, "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+/** Warn when a value names a role, group, identity provider... that the realm does not have. */
+function checkLookup(
+  issues: Issue[],
+  lookups: Lookups,
+  kind: Lookup,
+  value: string,
+  nodeId: string,
+) {
+  const known = lookups[kind];
+  // unknown when the list did not load or may be cut off; values with expressions are not literal
+  if (!known || known.length >= LOOKUP_MAX || /[$*{]/.test(value)) return;
+  if (kind === "role" && value.includes("/")) return; // a client role: client/role
+  let ok = known.includes(value);
+  if (kind === "group") {
+    const path = value.startsWith("/") ? value : `/${value}`;
+    // only top-level groups are listed, so a subgroup path cannot be checked
+    if (path.split("/").length > 2) return;
+    ok = known.includes(path);
+  }
+  if (!ok) issues.push({ level: "warning", key: LOOKUP_KEYS[kind], values: { value }, nodeId });
 }
 
 function stepToObject(d: StepData, cat: Catalog): Record<string, unknown> {
@@ -265,6 +326,7 @@ export function generate(
   nodes: WfNode[],
   edges: Edge[],
   cat: Catalog,
+  lookups?: Lookups,
 ): YamlResult {
   const chain = walk(nodes, edges);
   const issues: Issue[] = [];
@@ -278,8 +340,9 @@ export function generate(
     if (!wf.name.trim())
       issues.push({
         level: "error",
-        message: "`name` is required.",
+        key: "wfbIssueNameRequired",
         nodeId: WORKFLOW_ID,
+        action: "focus-name",
       });
   }
 
@@ -292,13 +355,17 @@ export function generate(
       if (!def)
         issues.push({
           level: "error",
-          message: `Unknown event \`${d.event}\`: Keycloak rejects it.`,
+          key: "wfbIssueUnknownEvent",
+          values: { id: d.event },
           nodeId: n.id,
         });
-      else if (def.argument?.required && !d.param.trim())
+      else if (lookups && def.argument?.lookup && d.param.trim())
+        checkLookup(issues, lookups, def.argument.lookup, d.param.trim(), n.id);
+      if (def?.argument?.required && !d.param.trim())
         issues.push({
           level: "warning",
-          message: `\`${d.event}\` should name a ${def.argument.label.toLowerCase()}.`,
+          key: "wfbIssueEventArgument",
+          values: { id: d.event, what: def.argument.label.toLowerCase() },
           nodeId: n.id,
         });
     }
@@ -317,13 +384,14 @@ export function generate(
     if (!s.after.trim())
       issues.push({
         level: "warning",
-        message: "Schedule has no `after` interval.",
+        key: "wfbIssueScheduleNoAfter",
         nodeId: chain.schedule.id,
       });
     else if (!DURATION_RE.test(s.after.trim()))
       issues.push({
         level: "error",
-        message: `Schedule interval \`${s.after}\` is not a valid duration.`,
+        key: "wfbIssueScheduleBadAfter",
+        values: { value: s.after },
         nodeId: chain.schedule.id,
       });
   }
@@ -331,9 +399,9 @@ export function generate(
   if (!chain.events.length && !chain.schedule)
     issues.push({
       level: "info",
-      message:
-        "No trigger connected: the workflow can only be started through the API.",
+      key: "wfbIssueNoTrigger",
       nodeId: WORKFLOW_ID,
+      action: "add-trigger",
     });
 
   if (chain.condition) {
@@ -345,7 +413,7 @@ export function generate(
     } else
       issues.push({
         level: "warning",
-        message: "The condition is empty and is left out.",
+        key: "wfbIssueEmptyCondition",
         nodeId: chain.condition.id,
       });
     if (c.raw === null)
@@ -353,13 +421,17 @@ export function generate(
         if (!cat.condition(t.fn))
           issues.push({
             level: "error",
-            message: `Unknown condition \`${t.fn}\`: Keycloak rejects it.`,
+            key: "wfbIssueUnknownCondition",
+            values: { id: t.fn },
             nodeId: chain.condition.id,
           });
+        else if (lookups && cat.condition(t.fn)?.argument?.lookup && t.param.trim())
+          checkLookup(issues, lookups, cat.condition(t.fn)!.argument!.lookup!, t.param.trim(), chain.condition.id);
         else if (!t.param.trim() && cat.condition(t.fn)?.argument?.required)
           issues.push({
             level: "warning",
-            message: `\`${t.fn}\` needs an argument.`,
+            key: "wfbIssueConditionArgument",
+            values: { id: t.fn },
             nodeId: chain.condition.id,
           });
       }
@@ -379,8 +451,9 @@ export function generate(
   if (!chain.steps.length)
     issues.push({
       level: "error",
-      message: "A workflow needs at least one step.",
+      key: "wfbIssueNoSteps",
       nodeId: WORKFLOW_ID,
+      action: "add-step",
     });
 
   if (wf) {
@@ -397,7 +470,8 @@ export function generate(
     if (!def) {
       issues.push({
         level: "error",
-        message: `Unknown step \`${d.uses}\`: Keycloak rejects it.`,
+        key: "wfbIssueUnknownStep",
+        values: { id: d.uses },
         nodeId: n.id,
       });
       return;
@@ -405,7 +479,8 @@ export function generate(
     if (d.after.trim() && !DURATION_RE.test(d.after.trim()))
       issues.push({
         level: "error",
-        message: `Step ${i} (${d.uses}): \`after: ${d.after}\` is not a valid duration.`,
+        key: "wfbIssueBadAfter",
+        values: { index: i, id: d.uses, value: d.after },
         nodeId: n.id,
       });
     for (const p of def.params) {
@@ -417,7 +492,8 @@ export function generate(
       if (missing)
         issues.push({
           level: "warning",
-          message: `Step ${i} (${d.uses}) is missing \`${p.type === "kv" ? "attributes" : p.key}\`. Keycloak accepts it and the step does nothing.`,
+          key: "wfbIssueMissingParam",
+          values: { index: i, id: d.uses, param: p.type === "kv" ? "attributes" : p.key },
           nodeId: n.id,
         });
     }
@@ -426,11 +502,19 @@ export function generate(
       if (!Number.isInteger(pos) || pos < 0 || pos >= i)
         issues.push({
           level: "warning",
-          message: `Restart position ${d.params.position || 0} should point at an earlier step (0–${Math.max(0, i - 1)}).`,
+          key: "wfbIssueRestartPosition",
+          values: { position: d.params.position || 0, max: Math.max(0, i - 1) },
           nodeId: n.id,
+          action: "fix-restart",
         });
     }
-    if (def.note) issues.push({ level: "info", message: def.note, nodeId: n.id });
+    if (def.note) issues.push({ level: "info", key: "", text: def.note, nodeId: n.id });
+    if (lookups)
+      for (const p of def.params) {
+        if (!p.lookup || p.type === "kv") continue;
+        for (const value of listValues(d.params[p.key] ?? ""))
+          checkLookup(issues, lookups, p.lookup, value, n.id);
+      }
   });
 
   // ----- resource type consistency
@@ -446,15 +530,9 @@ export function generate(
       .map((s) => s!.resourceTypes[0]),
   );
   if (evResources.size > 1)
-    issues.push({
-      level: "warning",
-      message: "The trigger mixes user and client events.",
-    });
+    issues.push({ level: "warning", key: "wfbIssueMixedTriggers" });
   if (stResources.size > 1)
-    issues.push({
-      level: "error",
-      message: "The steps mix user steps and client steps: Keycloak rejects it.",
-    });
+    issues.push({ level: "error", key: "wfbIssueMixedSteps" });
   else if (
     evResources.size === 1 &&
     stResources.size === 1 &&
@@ -462,16 +540,19 @@ export function generate(
   )
     issues.push({
       level: "warning",
-      message: `The trigger is a ${resourceLabel([...evResources][0])} event but the steps act on a ${resourceLabel([...stResources][0])}.`,
+      key:
+        [...evResources][0] === "CLIENTS"
+          ? "wfbIssueClientTriggerUserSteps"
+          : "wfbIssueUserTriggerClientSteps",
     });
 
   // ----- documented pitfalls
   if (chain.schedule && !obj.if)
     issues.push({
       level: "warning",
-      message:
-        "A scheduled workflow without `if`: batch-size is not a cursor, so every sweep selects the same resources again. Add a condition that the steps make false.",
+      key: "wfbIssueScheduleNoCondition",
       nodeId: chain.schedule.id,
+      action: "add-condition",
     });
   if (chain.condition && /has-user-attribute/.test(String(obj.if ?? ""))) {
     const priv = chain.steps.find((n) =>
@@ -480,7 +561,8 @@ export function generate(
     if (priv)
       issues.push({
         level: "info",
-        message: `Security: \`has-user-attribute\` gates \`${(priv.data as StepData).uses}\`. Make sure users cannot edit that attribute themselves (User profile, who can edit: admin).`,
+        key: "wfbIssueAttributeSecurity",
+        values: { step: (priv.data as StepData).uses },
         nodeId: chain.condition.id,
       });
   }
@@ -489,7 +571,8 @@ export function generate(
     if (!chain.reached.has(n.id))
       issues.push({
         level: "info",
-        message: `“${nodeTitle(n, cat)}” is not connected to the workflow and is left out of the YAML.`,
+        key: "wfbIssueUnconnected",
+        values: { title: nodeTitle(n, cat) },
         nodeId: n.id,
       });
   }
@@ -799,6 +882,8 @@ export function layout(nodes: WfNode[], edges: Edge[]): WfNode[] {
   }
   return nodes.map((n) => ({
     ...n,
+    // the column is laid out automatically; steps can be dragged to reorder them
+    draggable: n.data.kind === "step",
     position: {
       x: posMap.get(n.id)!.x - NODE_WIDTH / 2,
       y: posMap.get(n.id)!.y,

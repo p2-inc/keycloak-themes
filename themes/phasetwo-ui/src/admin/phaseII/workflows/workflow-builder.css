@@ -4,11 +4,8 @@
  * admin console's light and dark modes. The block accents below are the only colors of its own.
  */
 
-.wfb-host {
-  container: wfb / inline-size;
-}
-
-.wfb {
+.wfb-host,
+.wfb-diff {
   --wfb-accent-workflow: var(--nav-surface);
   --wfb-accent-event: oklch(0.6 0.14 155);
   --wfb-accent-schedule: oklch(0.6 0.1 200);
@@ -24,10 +21,13 @@
   --wfb-tk-num: oklch(0.55 0.16 40);
   --wfb-tk-flow: oklch(0.5 0.15 300);
   --wfb-mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+}
 
+.wfb {
+  position: relative;
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr) var(--wfb-yaml-w, 400px);
-  height: max(640px, calc(100vh - 300px));
+  height: max(560px, calc(100vh - 330px));
   border: 1px solid var(--border);
   border-radius: calc(var(--radius) * 2);
   overflow: hidden;
@@ -36,8 +36,10 @@
   font-size: 13px;
 }
 
-.pf-v5-theme-dark .wfb,
-.dark .wfb {
+.pf-v5-theme-dark .wfb-host,
+.dark .wfb-host,
+.pf-v5-theme-dark .wfb-diff,
+.dark .wfb-diff {
   --wfb-accent-workflow: oklch(0.72 0.1 259.8);
   --wfb-accent-event: oklch(0.74 0.14 155);
   --wfb-accent-schedule: oklch(0.74 0.1 200);
@@ -265,16 +267,14 @@ body.wfb-resizing {
 }
 
 .wfb .react-flow__handle {
-  width: 9px;
-  height: 9px;
-  background: var(--card);
-  border: 1.5px solid var(--muted-foreground);
-}
-
-.wfb .react-flow__handle:hover,
-.wfb .react-flow__handle.connectingto {
-  background: var(--ring);
-  border-color: var(--ring);
+  /* anchors for the arrows only: the column is connected for you */
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .wfb .react-flow__handle.wfb-loop-handle {
@@ -378,15 +378,6 @@ body.wfb-resizing {
 .wfb-minimap-toggle:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 1px;
-}
-
-.wfb-canvas-tools {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  display: flex;
-  gap: 6px;
-  z-index: 7;
 }
 
 /* ---------- nodes ---------- */
@@ -675,7 +666,7 @@ body.wfb-resizing {
 .wfb-toast {
   position: absolute;
   left: 50%;
-  bottom: 16px;
+  top: 12px;
   transform: translateX(-50%);
   padding: 6px 14px;
   border-radius: 999px;
@@ -948,28 +939,6 @@ body.wfb-resizing .wfb-yaml-resizer::after {
   color: var(--secondary-foreground);
 }
 
-/* Stack the YAML under the canvas when the page leaves too little room for three columns. */
-@container wfb (max-width: 1180px) {
-  .wfb {
-    grid-template-columns: 200px minmax(0, 1fr);
-    grid-template-rows: minmax(560px, 1fr) auto;
-    height: auto;
-  }
-  .wfb-canvas {
-    min-height: 560px;
-  }
-  .wfb-yaml {
-    grid-column: 1 / -1;
-    border-left: 0;
-    border-top: 1px solid var(--border);
-    max-height: 520px;
-  }
-  .wfb-yaml-resizer {
-    display: none;
-  }
-}
-
-
 .wfb-examples-toggle {
   --pf-v5-c-menu-toggle--PaddingTop: 4px;
   --pf-v5-c-menu-toggle--PaddingBottom: 4px;
@@ -981,13 +950,571 @@ body.wfb-resizing .wfb-yaml-resizer::after {
   z-index: 6;
 }
 
-/* Secondary buttons are transparent; give the floating ones a surface so blocks don't show through. */
-.wfb-canvas-tools .pf-v5-c-button,
-.wfb-canvas-tools .pf-v5-c-menu-toggle {
-  background: var(--card);
+
+/* ---------- top bar ---------- */
+
+.wfb-topbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
 }
 
-.wfb-canvas-tools.is-right {
-  left: auto;
-  right: 12px;
+.wfb-topbar-label {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.wfb-required {
+  color: var(--destructive);
+}
+
+.wfb-topbar-input {
+  width: min(420px, 40vw);
+}
+
+.wfb-topbar-name {
+  font-size: 16px;
+}
+
+.wfb-topbar-spacer {
+  flex: 1;
+}
+
+.wfb-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- palette ---------- */
+
+.wfb-palette-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.wfb-palette-item:disabled:hover {
+  border-color: var(--border);
+  border-left-color: var(--wfb-accent, var(--border));
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.wfb-palette-note {
+  margin: -2px 2px 6px;
+  font-size: 11.5px;
+}
+
+/* ---------- canvas: dragging, inserting ---------- */
+
+.wfb-node.is-draggable {
+  cursor: grab;
+}
+
+.wfb .react-flow__node.dragging .wfb-node {
+  cursor: grabbing;
+  box-shadow: 0 8px 24px oklch(0 0 0 / 0.18);
+}
+
+.wfb-edge-labels {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: all;
+}
+
+.wfb-edge-add {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-size: 10px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--muted-foreground);
+  cursor: pointer;
+  pointer-events: all;
+  opacity: 0.55;
+  transition: opacity 120ms, color 120ms, border-color 120ms;
+}
+
+.wfb-edge-labels .wfb-edge-add,
+.wfb-edge-labels .wfb-edge-label {
+  position: static;
+  white-space: nowrap;
+}
+
+.wfb-edge-add:hover,
+.wfb-edge-add:focus-visible,
+.wfb-edge-add.is-end {
+  opacity: 1;
+  color: var(--primary);
+  border-color: var(--ring);
+}
+
+.wfb-edge-add:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.wfb-insert-menu {
+  position: absolute;
+  z-index: 20;
+  width: 300px;
+  max-height: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 2);
+  box-shadow: 0 8px 28px oklch(0 0 0 / 0.16);
+}
+
+.wfb-insert-list {
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.wfb-insert-group {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  margin: 8px 4px 4px;
+}
+
+.wfb-insert-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: 5px 8px 5px 10px;
+  margin-bottom: 2px;
+  text-align: left;
+  font: inherit;
+  color: var(--foreground);
+  background: transparent;
+  border: 0;
+  border-left: 3px solid var(--wfb-accent, var(--border));
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.wfb-insert-item.is-active {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.wfb-insert-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.wfb-insert-desc {
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+  line-height: 1.35;
+}
+
+/* ---------- empty state ---------- */
+
+.wfb-empty {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 7;
+  width: min(560px, calc(100% - 48px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 18px;
+  text-align: center;
+  background: var(--card);
+  border: 1px dashed var(--border);
+  border-radius: calc(var(--radius) * 2);
+}
+
+.wfb-empty p {
+  margin: 0;
+  color: var(--muted-foreground);
+}
+
+.wfb-empty-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.wfb-empty-examples {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+
+.wfb-example-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  text-align: left;
+  font: inherit;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.wfb-example-card:hover,
+.wfb-example-card:focus-visible {
+  border-color: var(--ring);
+  background: var(--accent);
+}
+
+/* ---------- toast ---------- */
+
+.wfb-toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.wfb-toast-action {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ---------- inspector extras ---------- */
+
+.wfb-day-row {
+  display: grid;
+  grid-template-columns: auto 80px 1fr;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.wfb-vars {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.wfb-var {
+  padding: 1px 6px;
+  font-family: var(--wfb-mono);
+  font-size: 11px;
+  color: var(--foreground);
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.wfb-var:hover,
+.wfb-var:focus-visible {
+  border-color: var(--ring);
+}
+
+.wfb-field-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.wfb-email-preview {
+  display: grid;
+  gap: 6px;
+}
+
+.wfb-email-subject {
+  font-weight: 600;
+}
+
+.wfb-email-preview iframe {
+  width: 100%;
+  min-height: 160px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.wfb-inspector.is-expanded .wfb-email-preview iframe {
+  min-height: 280px;
+}
+
+/* ---------- YAML pane: tabs, rail, drawer ---------- */
+
+.wfb-tabs {
+  display: flex;
+  gap: 2px;
+}
+
+.wfb-tabs button {
+  padding: 4px 10px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+
+.wfb-tabs button.is-active {
+  color: var(--foreground);
+  border-bottom-color: var(--ring);
+}
+
+.wfb-tabs button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.wfb-yaml.is-collapsed {
+  border-left: 1px solid var(--border);
+}
+
+.wfb-yaml-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  padding: 12px 0;
+  font: inherit;
+  color: var(--muted-foreground);
+  background: var(--card);
+  border: 0;
+  cursor: pointer;
+}
+
+.wfb-yaml-rail:hover {
+  color: var(--foreground);
+  background: var(--accent);
+}
+
+.wfb-yaml-rail-label {
+  writing-mode: vertical-rl;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.wfb-rail-count {
+  min-width: 18px;
+  padding: 0 4px;
+  font-size: 11px;
+  border-radius: 999px;
+}
+
+.wfb-rail-count.is-error {
+  background: var(--destructive);
+  color: var(--destructive-foreground);
+}
+
+.wfb-rail-count.is-warning {
+  background: var(--wfb-warning);
+  color: oklch(0.25 0 0);
+}
+
+/* Narrow: the palette slims down and the YAML pane opens as a drawer over the canvas. */
+.wfb.is-narrow {
+  grid-template-columns: 200px minmax(0, 1fr) 36px;
+}
+
+.wfb.is-narrow.is-readonly {
+  grid-template-columns: minmax(0, 1fr) 36px;
+}
+
+.wfb.is-narrow .wfb-yaml:not(.is-collapsed) {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(440px, 92%);
+  z-index: 30;
+  box-shadow: -8px 0 28px oklch(0 0 0 / 0.16);
+}
+
+/* ---------- timeline ---------- */
+
+.wfb-timeline {
+  flex: 1;
+  overflow: auto;
+  padding: 10px 14px;
+}
+
+.wfb-timeline ol {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  border-left: 2px solid var(--border);
+}
+
+.wfb-tl-row {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
+  margin-left: -1px;
+  border-left: 3px solid transparent;
+  cursor: pointer;
+}
+
+.wfb-tl-row:hover,
+.wfb-tl-row.is-hl {
+  background: color-mix(in oklch, var(--ring) 10%, transparent);
+  border-left-color: var(--ring);
+}
+
+.wfb-tl-row.is-trigger .wfb-tl-when {
+  color: var(--wfb-accent-event);
+}
+
+.wfb-tl-when {
+  font-family: var(--wfb-mono);
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.wfb-tl-what {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  align-items: baseline;
+}
+
+.wfb-tl-rel,
+.wfb-tl-loop {
+  flex-basis: 100%;
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+}
+
+.wfb-tl-loop {
+  color: var(--wfb-accent-flow);
+}
+
+/* ---------- checks actions ---------- */
+
+.wfb-iss-text {
+  flex: 1;
+}
+
+.wfb-iss-action {
+  margin-left: 6px;
+  font-size: 12px;
+}
+
+/* ---------- page: sticky actions, review diff ---------- */
+
+.wfb-actionbar {
+  position: sticky;
+  bottom: 0;
+  z-index: 50;
+  padding: 12px var(--pf-v5-c-page__main-section--PaddingLeft, 24px);
+  background: var(--card, #fff);
+  border-top: 1px solid var(--border, #d2d2d2);
+}
+
+.wfb-actionbar .pf-v5-c-form__actions {
+  margin: 0;
+  align-items: center;
+}
+
+.wfb-unsaved {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+
+.wfb-diff {
+  max-height: 50vh;
+  overflow: auto;
+  margin: 0;
+  padding: 8px 0;
+  font-family: var(--wfb-mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+  background: var(--muted, #f5f5f5);
+  border-radius: var(--radius, 6px);
+}
+
+.wfb-diff > div {
+  padding: 0 12px;
+  white-space: pre;
+}
+
+.wfb-diff-add {
+  background: color-mix(in oklch, var(--wfb-accent-event) 18%, transparent);
+}
+
+.wfb-diff-del {
+  background: color-mix(in oklch, var(--destructive, #c9190b) 15%, transparent);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in oklch, var(--destructive, #c9190b) 50%, transparent);
+}
+
+.wfb-diff-sign {
+  display: inline-block;
+  width: 16px;
+  color: var(--muted-foreground);
+  user-select: none;
+}
+
+/* keep the pane header on one line at the pane's narrowest */
+.wfb-pane-head {
+  padding-left: 8px;
+  padding-right: 6px;
+  gap: 4px;
+}
+
+.wfb-pane-actions {
+  gap: 0;
+}
+
+.wfb-pane-actions .pf-v5-c-button.pf-m-plain {
+  padding: 6px;
+}
+
+.wfb-tabs button {
+  padding: 4px 8px;
+}
+
+/* The graph layer is lifted while the inspector is open (above): keep the zoom controls and the
+   minimap toggle usable above it, and hide the minimap itself so it never covers the inspector. */
+.wfb .react-flow__controls,
+.wfb .wfb-minimap-panel {
+  z-index: 7;
+}
+
+.wfb-canvas:has(.wfb-inspector-toolbar) .wfb-minimap-panel .react-flow__minimap {
+  display: none;
 }

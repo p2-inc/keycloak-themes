@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
 import { useEnvironment } from "@/shared/keycloak-ui-shared";
 import { useAdminClient } from "../../admin-client";
 import { useServerInfo } from "../../context/server-info/ServerInfoProvider";
@@ -11,9 +13,50 @@ import {
   type CatalogData,
   type ServerInfoLike,
 } from "./catalog";
-import type { Lookups } from "./Inspector";
+import { LOOKUP_MAX as MAX } from "./model";
+import type { Lookups } from "./catalog";
 
-const MAX = 500;
+/**
+ * Translate what the server describes in English. Every label, description and help text has a
+ * message key (see messages_en_override.properties); a provider the bundle does not know keeps the
+ * server's text.
+ */
+export function localizeCatalog(data: CatalogData, t: TFunction): CatalogData {
+  const tr = (key: string, fallback?: string) =>
+    fallback === undefined ? undefined : t(key, { defaultValue: fallback });
+  return {
+    ...data,
+    events: data.events.map((e) => ({
+      ...e,
+      label: tr(`wfbEventLabel_${e.id}`, e.label)!,
+      description: tr(`wfbEventDesc_${e.id}`, e.description),
+      argument: e.argument && {
+        ...e.argument,
+        label: tr(`wfbEventArg_${e.id}`, e.argument.label)!,
+      },
+    })),
+    conditions: data.conditions.map((c) => ({
+      ...c,
+      label: tr(`wfbConditionLabel_${c.id}`, c.label)!,
+      description: tr(`wfbConditionDesc_${c.id}`, c.description),
+      argument: c.argument && {
+        ...c.argument,
+        label: tr(`wfbConditionArg_${c.id}`, c.argument.label)!,
+      },
+    })),
+    steps: data.steps.map((st) => ({
+      ...st,
+      label: tr(`wfbStepLabel_${st.id}`, st.label)!,
+      description: tr(`wfbStepDesc_${st.id}`, st.description),
+      note: tr(`wfbStepNote_${st.id}`, st.note),
+      params: st.params.map((p) => ({
+        ...p,
+        label: tr(`wfbParamLabel_${st.id}_${p.key}`, p.label)!,
+        help: tr(`wfbParamHelp_${st.id}_${p.key}`, p.help),
+      })),
+    })),
+  };
+}
 
 /**
  * Loads the workflow catalog for a realm and the realm's roles, groups, identity providers and
@@ -24,6 +67,7 @@ export function useWorkflowCatalog(realm: string) {
   const { adminClient } = useAdminClient();
   const serverInfo = useServerInfo() as unknown as ServerInfoLike;
   const { authFetch } = useAuthFetch();
+  const { t } = useTranslation();
   const [catalog, setCatalog] = useState<Catalog>();
   const [lookups, setLookups] = useState<Lookups>({});
 
@@ -36,7 +80,7 @@ export function useWorkflowCatalog(realm: string) {
           `${environment.serverBaseUrl}/admin/realms/${encodeURIComponent(realm)}/workflow-catalog`,
         );
         if (!res.ok) throw new Error(`workflow-catalog returned ${res.status}`);
-        next = makeCatalog((await res.json()) as CatalogData, "server");
+        next = makeCatalog(localizeCatalog((await res.json()) as CatalogData, t), "server");
       } catch (e) {
         console.warn("Falling back to serverinfo for the workflow catalog", e);
         next = catalogFromServerInfo(serverInfo);

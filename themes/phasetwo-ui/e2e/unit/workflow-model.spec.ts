@@ -155,12 +155,18 @@ test("the checks flag what Keycloak rejects and what it accepts but ignores", ()
     },
     cat,
   );
-  const messages = issues.map((i) => `${i.level}: ${i.message}`);
-  expect(messages).toContain("error: `name` is required.");
-  expect(messages.some((m) => m.startsWith("warning: Step 0 (grant-role) is missing `role`"))).toBe(true);
-  expect(messages).toContain("error: Step 1 (disable-client): `after: 7x` is not a valid duration.");
-  expect(messages).toContain("error: Unknown step `no-such-step`: Keycloak rejects it.");
-  expect(messages).toContain("error: The steps mix user steps and client steps: Keycloak rejects it.");
+  const has = (level: string, key: string, values?: Record<string, unknown>) =>
+    issues.some(
+      (i) =>
+        i.level === level &&
+        i.key === key &&
+        (!values || Object.entries(values).every(([k, v]) => i.values?.[k] === v)),
+    );
+  expect(has("error", "wfbIssueNameRequired")).toBe(true);
+  expect(has("warning", "wfbIssueMissingParam", { index: 0, id: "grant-role", param: "role" })).toBe(true);
+  expect(has("error", "wfbIssueBadAfter", { index: 1, id: "disable-client", value: "7x" })).toBe(true);
+  expect(has("error", "wfbIssueUnknownStep", { id: "no-such-step" })).toBe(true);
+  expect(has("error", "wfbIssueMixedSteps")).toBe(true);
 });
 
 test("a scheduled workflow without a condition is flagged", () => {
@@ -169,7 +175,7 @@ test("a scheduled workflow without a condition is flagged", () => {
     cat,
   );
   expect(YAML.parse(yaml).schedule).toEqual({ after: "1d", "batch-size": 50 });
-  expect(issues.some((i) => i.message.startsWith("A scheduled workflow without `if`"))).toBe(true);
+  expect(issues.some((i) => i.key === "wfbIssueScheduleNoCondition")).toBe(true);
 });
 
 test("without the catalog endpoint, serverinfo still lists every block", () => {

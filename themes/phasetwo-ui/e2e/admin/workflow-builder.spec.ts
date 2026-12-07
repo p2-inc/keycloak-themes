@@ -39,6 +39,9 @@ test.afterAll(async () => {
   await deleteTestWorkflows(await getAdminToken());
 });
 
+// Wide enough for the palette, canvas and YAML pane side by side (narrower, the YAML is a drawer).
+test.use({ viewport: { width: 1600, height: 1000 } });
+
 // ---------- page helpers ----------
 
 const yamlPane = (page: Page) => page.getByTestId("wfb-yaml-code");
@@ -55,6 +58,8 @@ function node(page: Page, kind: string, text?: string): Locator {
 }
 
 async function selectNode(page: Page, n: Locator) {
+  // the view stays where the last selection panned it, so bring every block into view first
+  await page.locator(".react-flow__controls-fitview").click();
   await n.locator(".wfb-node-title").click();
   await expect(page.getByTestId("wfb-inspector")).toBeVisible();
 }
@@ -151,6 +156,9 @@ test("the stored workflow opens on the canvas, and a visual edit is saved", asyn
 
   const yaml = await shownYaml(page);
   await page.getByTestId("save").click();
+  // the review dialog shows the change before it is saved
+  await expect(page.getByTestId("wfb-diff")).toContainText("after: 14d");
+  await page.getByTestId("wfb-confirm-save").click();
   await expect(page.getByText("Workflow updated successfully")).toBeVisible();
 
   const stored = await storedDefinition(NAME);
@@ -187,6 +195,7 @@ test("a YAML edit rebuilds the canvas and is saved", async ({ page }) => {
   expect(normalizeWorkflow(yaml)).toEqual(normalizeWorkflow(edited));
 
   await page.getByTestId("save").click();
+  await page.getByTestId("wfb-confirm-save").click();
   await expect(page.getByText("Workflow updated successfully")).toBeVisible();
   const stored = await storedDefinition(NAME);
   expect(normalizeWorkflow(stored)).toEqual(normalizeWorkflow(yaml));
@@ -197,7 +206,7 @@ test("a YAML edit rebuilds the canvas and is saved", async ({ page }) => {
   expect(normalizeWorkflow(await shownYaml(page))).toEqual(normalizeWorkflow(stored));
 });
 
-test("a definition Keycloak rejects shows its error and creates nothing", async ({ page }) => {
+test("a definition with errors cannot be saved, and creates nothing", async ({ page }) => {
   const name = `${WF_PREFIX}rejected`;
   await page.goto(`${CONSOLE}/workflows/create/new`);
   await expect(page.getByTestId("workflow-builder")).toBeVisible();
@@ -207,10 +216,76 @@ test("a definition Keycloak rejects shows its error and creates nothing", async 
     .fill(`name: ${name}\non: user-created\nsteps:\n  - uses: disable-user\n    after: 7x\n`);
   await page.getByTestId("wfb-yaml-apply").click();
   await expect(page.getByTestId("wfb-checks")).toContainText("is not a valid duration");
-  await page.getByTestId("save").click();
-  await expect(page.getByText(/Could not create the workflow/)).toBeVisible();
+  const save = page.getByTestId("save");
+  await expect(save).toHaveAttribute("aria-disabled", "true");
+  await save.hover();
+  await expect(page.getByText("Fix the 1 error in the checks before saving.")).toBeVisible();
+  await save.click({ force: true });
   await expect(page).toHaveURL(/\/workflows\/create\/new$/);
   expect(await findWorkflowByName(token, name)).toBeUndefined();
+});
+
+test("undo and redo restore the canvas", async ({ page }) => {
+  await page.goto(`${CONSOLE}/workflows/create/new`);
+  await expect(page.getByTestId("workflow-builder")).toBeVisible();
+  await page.getByTestId("wfb-add-step-disable-user").click();
+  await page.getByTestId("wfb-add-step-notify-user").click();
+  await expect(node(page, "step")).toHaveCount(2);
+  await page.getByTestId("wfb-delete-node").click();
+  await expect(node(page, "step")).toHaveCount(1);
+  // the toast's Undo and the toolbar's both work
+  await page.getByTestId("wfb-toast-undo").click();
+  await expect(node(page, "step")).toHaveCount(2);
+  await page.getByTestId("wfb-undo").click();
+  await expect(node(page, "step")).toHaveCount(1);
+  await page.getByTestId("wfb-redo").click();
+  await expect(node(page, "step")).toHaveCount(2);
+});
+
+test("a step inserted from the + on an arrow goes there, and the timeline counts from the trigger", async ({
+  page,
+}) => {
+  await page.goto(`${CONSOLE}/workflows/create/new`);
+  await page.getByTestId("wfb-empty-example-wfbExampleInactive").click();
+  await expect(node(page, "step")).toHaveCount(4);
+  const first = node(page, "step", "Notify user").first();
+  const firstId = (await first.getAttribute("data-testid"))!.replace("wfb-node-", "");
+  await page.getByTestId(`wfb-insert-after-${firstId}`).click();
+  await page.getByTestId("wfb-insert-menu").locator("input").fill("grant");
+  await page.keyboard.press("Enter");
+  await page.getByTestId("wfb-field-param-role").fill("developer");
+  const steps = YAML.parse(await shownYaml(page)).steps as { uses: string }[];
+  expect(steps.map((x) => x.uses)).toEqual([
+    "notify-user",
+    "grant-role",
+    "notify-user",
+    "disable-user",
+    "notify-user",
+  ]);
+
+  await page.getByTestId("wfb-tab-timeline").click();
+  const timeline = page.getByTestId("wfb-timeline");
+  await expect(timeline).toContainText("Day 90");
+  await expect(timeline).toContainText("Day 150");
+  await expect(timeline).toContainText("Day 157");
+});
+
+test("an example asks before replacing work, and leaving with unsaved changes asks first", async ({ page }) => {
+  await page.goto(`${CONSOLE}/workflows/create/new`);
+  await page.getByTestId("wfb-field-name").fill(`${WF_PREFIX}unsaved`);
+  await page.getByTestId("wfb-examples").click();
+  await page.getByTestId("wfb-example-wfbExampleOffboard").click();
+  await page.getByTestId("wfb-confirm-example").click();
+  await expect(page.getByTestId("wfb-field-name")).toHaveValue("Offboard leavers");
+  await expect(page.getByTestId("wfb-unsaved")).toBeVisible();
+
+  await page.getByTestId("cancel").click();
+  await expect(page.getByText("Leave without saving?")).toBeVisible();
+  await page.getByTestId("wfb-stay").click();
+  await expect(page).toHaveURL(/\/workflows\/create\/new$/);
+  await page.getByTestId("cancel").click();
+  await page.getByTestId("wfb-leave").click();
+  await expect(page).toHaveURL(/\/workflows$/);
 });
 
 test.describe("dark mode", () => {

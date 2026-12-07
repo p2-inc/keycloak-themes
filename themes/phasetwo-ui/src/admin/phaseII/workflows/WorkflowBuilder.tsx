@@ -10,9 +10,11 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { useTranslation } from "react-i18next";
 import ReactFlow, {
   Background,
   Controls,
+  EdgeLabelRenderer,
   MarkerType,
   MiniMap,
   NodeToolbar,
@@ -22,9 +24,8 @@ import ReactFlow, {
   useEdgesState,
   useNodesState,
   useReactFlow,
-  type Connection,
   type Edge,
-  type EdgeChange,
+  type Node,
   type NodeChange,
 } from "reactflow";
 import "reactflow/dist/style.css";
@@ -34,21 +35,31 @@ import {
   DropdownItem,
   DropdownList,
   MenuToggle,
+  Modal,
+  ModalVariant,
+  Switch,
+  TextInput,
   Tooltip,
 } from "@patternfly/react-core";
 import {
-  ExpandIcon,
   LightbulbIcon,
-  MagicIcon,
   MinusIcon,
   OutlinedQuestionCircleIcon,
   PlusIcon,
+  RedoIcon,
   SearchIcon,
   TimesIcon,
+  UndoIcon,
 } from "@patternfly/react-icons";
-import { EXAMPLES } from "./examples";
-import type { Catalog, StepCategory } from "./catalog";
-import { Inspector, type Lookups } from "./Inspector";
+import type { Catalog, Lookups, StepCategory } from "./catalog";
+import { CanvasContext, type CanvasCtx } from "./canvas-context";
+import { DAY_MS, durationMs, stepTimings } from "./duration";
+import { EXAMPLES, type WorkflowExample } from "./examples";
+import { edgeTypes, nodeTypes } from "./flow-types";
+import { useHistory, type Snapshot } from "./history";
+import { STEP_GROUPS, type InsertMode, type PaletteItem } from "./blocks";
+import { InsertMenu } from "./InsertMenu";
+import { Inspector, type InspectorTiming } from "./Inspector";
 import {
   NODE_WIDTH,
   WORKFLOW_ID,
@@ -63,19 +74,15 @@ import {
   walk,
   type AnyData,
   type ConditionData,
+  type IssueAction,
   type WfNode,
+  type WorkflowData,
   type YamlResult,
 } from "./model";
-import { CanvasContext, type CanvasCtx } from "./canvas-context";
-import { edgeTypes, nodeTypes } from "./flow-types";
 import { YamlPane } from "./YamlPane";
 import "./workflow-builder.css";
 
-type PaletteItem =
-  | { kind: "event"; id: string }
-  | { kind: "schedule" }
-  | { kind: "condition"; id: string }
-  | { kind: "step"; id: string };
+export type { PaletteItem } from "./blocks";
 
 const DND_TYPE = "application/x-kc-workflow";
 
@@ -89,6 +96,10 @@ export interface WorkflowBuilderProps {
   lookups: Lookups;
   initial: WorkflowGraph;
   readOnly?: boolean;
+  /** Offer the Examples menu. Off when editing a stored workflow, where an example would replace it. */
+  allowExamples?: boolean;
+  /** The realm, for sample values in notification previews. */
+  realm?: string;
   onChange: (result: YamlResult) => void;
 }
 
@@ -99,13 +110,17 @@ const INSPECTOR_WIDE = 600;
 const INSPECTOR_GAP = 16;
 const INSPECTOR_MAX_HEIGHT = 560;
 const CANVAS_PAD = 12;
-const CANVAS_PAD_TOP = 56; // clear of the floating canvas buttons
 const NODE_PEEK = 100; // how much of the selected block stays visible beside a wide inspector
+const NARROW = 1180; // below this the YAML pane becomes a drawer over the canvas
 
 const YAML_WIDTH_KEY = "wfb.yamlWidth";
+const YAML_COLLAPSED_KEY = "wfb.yamlCollapsed";
 const YAML_MIN = 280;
 const YAML_DEFAULT = 400;
 const MINIMAP_KEY = "wfb.minimap";
+
+const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+const MOD = isMac ? "⌘" : "Ctrl+";
 
 function readPref(key: string): string | null {
   try {
@@ -126,31 +141,51 @@ function writePref(key: string, value: string) {
 const matches = (q: string, ...fields: (string | undefined)[]) =>
   !q || fields.some((f) => f?.toLowerCase().includes(q));
 
+const isTyping = (el: EventTarget | null) =>
+  el instanceof HTMLElement &&
+  (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
+
+const hasContent = (nodes: WfNode[]) =>
+  nodes.some((n) => n.data.kind !== "workflow") ||
+  !!(nodes.find((n) => n.id === WORKFLOW_ID)?.data as WorkflowData | undefined)?.name.trim();
+
+type Toast = { msg: string; undo?: boolean };
+
 function Builder(props: WorkflowBuilderProps) {
+  const { t } = useTranslation();
   const { catalog, lookups, readOnly } = props;
   const [init] = useState(() => ({
     nodes: layout(props.initial.nodes, props.initial.edges),
     edges: props.initial.edges,
   }));
-  const [nodes, setNodes, onNodesChangeBase] = useNodesState<AnyData>(
-    init.nodes,
-  );
-  const [edges, setEdges, onEdgesChangeBase] = useEdgesState(init.edges);
+  const [nodes, setNodes, onNodesChangeBase] = useNodesState<AnyData>(init.nodes);
+  const [edges, setEdges] = useEdgesState(init.edges);
   const [hovered, setHovered] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<Toast | null>(null);
   const [query, setQuery] = useState("");
   const [examplesOpen, setExamplesOpen] = useState(false);
+  const [pendingExample, setPendingExample] = useState<WorkflowExample | null>(null);
+  const [insert, setInsert] = useState<{
+    mode: InsertMode;
+    after?: string;
+    at: { x: number; y: number };
+  } | null>(null);
   const [inspectorWide, setInspectorWide] = useState(false);
   const [canvasSize, setCanvasSize] = useState({ width: 900, height: 640 });
-  const [minimapOpen, setMinimapOpen] = useState(
-    () => readPref(MINIMAP_KEY) !== "closed",
-  );
+  const [hostWidth, setHostWidth] = useState(1400);
+  const [minimapOpen, setMinimapOpen] = useState(() => readPref(MINIMAP_KEY) === "open");
   const [yamlWidth, setYamlWidth] = useState(() => {
     const v = Number(readPref(YAML_WIDTH_KEY));
     return v >= YAML_MIN ? v : YAML_DEFAULT;
   });
+  const [yamlCollapsed, setYamlCollapsed] = useState(() => {
+    const pref = readPref(YAML_COLLAPSED_KEY);
+    return pref === null ? window.innerWidth < NARROW + 300 : pref === "true";
+  });
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const toastTimer = useRef<number | undefined>(undefined);
   const rf = useReactFlow<AnyData>();
   const nodesRef = useRef(nodes);
   const edgesRef = useRef(edges);
@@ -160,29 +195,99 @@ function Builder(props: WorkflowBuilderProps) {
   }, [nodes, edges]);
 
   const gen = useMemo(
-    () => generate(nodes, edges, catalog),
-    [nodes, edges, catalog],
+    () => generate(nodes, edges, catalog, lookups),
+    [nodes, edges, catalog, lookups],
   );
   const selected = nodes.find((n) => n.selected) ?? null;
+  const wf = nodes.find((n) => n.id === WORKFLOW_ID)?.data as WorkflowData | undefined;
+  const narrow = hostWidth < NARROW;
 
   const { onChange } = props;
   useEffect(() => onChange(gen), [gen, onChange]);
 
-  const flash = useCallback((msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast(null), 2000);
+  const flash = useCallback((msg: string, undo = false) => {
+    window.clearTimeout(toastTimer.current);
+    setToast({ msg, undo });
+    toastTimer.current = window.setTimeout(() => setToast(null), undo ? 6000 : 2500);
   }, []);
 
+  // ---------- history ----------
+  const snapshot = useMemo<Snapshot>(() => ({ nodes, edges }), [nodes, edges]);
+  const restore = useCallback(
+    (s: Snapshot) => {
+      setNodes(layout(s.nodes.map((n) => ({ ...n, selected: false })), s.edges));
+      setEdges(s.edges);
+    },
+    [setNodes, setEdges],
+  );
+  const history = useHistory(snapshot, restore);
+
+  // ---------- sizes ----------
+  useEffect(() => {
+    const el = canvasRef.current;
+    const host = hostRef.current;
+    if (!el || !host) return;
+    const ro = new ResizeObserver(() => {
+      setCanvasSize({ width: el.clientWidth, height: el.clientHeight });
+      setHostWidth(host.clientWidth);
+    });
+    ro.observe(el);
+    ro.observe(host);
+    return () => ro.disconnect();
+  }, []);
+
+  const fit = useCallback(
+    (delay = 150) =>
+      window.setTimeout(() => rf.fitView({ padding: 0.15, maxZoom: 0.9, duration: 250 }), delay),
+    [rf],
+  );
+
+  // Fit once on load. Later edits leave the view where the user put it.
+  useEffect(() => {
+    const id = fit(80);
+    return () => window.clearTimeout(id);
+  }, [fit]);
+
   // ---------- derived canvas state ----------
+  const timings = useMemo(
+    () => stepTimings(gen.chain.steps.map((s) => (s.data.kind === "step" ? s.data.after : ""))),
+    [gen],
+  );
+  const stepsCategory = useMemo(() => {
+    const cats = new Set(
+      gen.chain.steps
+        .map((s) => (s.data.kind === "step" ? catalog.step(s.data.uses)?.category : undefined))
+        .filter((c): c is StepCategory => c === "user" || c === "client"),
+    );
+    return cats.size === 1 ? [...cats][0] : undefined;
+  }, [gen, catalog]);
+  const blocked: StepCategory | undefined =
+    stepsCategory === "user" ? "client" : stepsCategory === "client" ? "user" : undefined;
+
+  const openInsertAt = useCallback(
+    (mode: InsertMode, client: { x: number; y: number }, after?: string) => {
+      const box = canvasRef.current?.getBoundingClientRect();
+      if (!box) return;
+      const w = 300;
+      const h = 360;
+      setInsert({
+        mode,
+        after,
+        at: {
+          x: Math.max(8, Math.min(client.x - box.left, box.width - w - 8)),
+          y: Math.max(8, Math.min(client.y - box.top, box.height - h - 8)),
+        },
+      });
+    },
+    [],
+  );
+
   const ctx: CanvasCtx = useMemo(() => {
     const stepIndex = new Map(gen.chain.steps.map((s, i) => [s.id, i]));
     const afterOf = new Map<string, string>();
     for (const n of nodes)
-      if (n.data.kind === "step" && n.data.after.trim())
-        afterOf.set(n.id, n.data.after.trim());
-    const orphan = new Set(
-      nodes.filter((n) => !gen.chain.reached.has(n.id)).map((n) => n.id),
-    );
+      if (n.data.kind === "step" && n.data.after.trim()) afterOf.set(n.id, n.data.after.trim());
+    const orphan = new Set(nodes.filter((n) => !gen.chain.reached.has(n.id)).map((n) => n.id));
     const issuesFor = new Map<string, "error" | "warning" | "info">();
     const rank = { error: 3, warning: 2, info: 1 };
     for (const i of gen.issues) {
@@ -190,6 +295,9 @@ function Builder(props: WorkflowBuilderProps) {
       const prev = issuesFor.get(i.nodeId);
       if (!prev || rank[i.level] > rank[prev]) issuesFor.set(i.nodeId, i.level);
     }
+    const offsetOf = new Map(
+      gen.chain.steps.map((s, i) => [s.id, timings[i].unknown ? undefined : timings[i].ms]),
+    );
     return {
       catalog,
       stepIndex,
@@ -198,11 +306,15 @@ function Builder(props: WorkflowBuilderProps) {
       orphan,
       issuesFor,
       triggerCount: gen.chain.events.length + (gen.chain.schedule ? 1 : 0),
+      offsetOf,
+      insertable: new Set(mainColumn(gen.chain)),
+      readOnly: !!readOnly,
+      onInsert: (afterId, at) => openInsertAt("step", at, afterId),
     };
-  }, [gen, nodes, hovered, catalog]);
+  }, [gen, nodes, hovered, catalog, timings, readOnly, openInsertAt]);
 
   const displayEdges = useMemo(() => {
-    const out: Edge[] = edges.map((e) => ({ ...e, markerEnd: marker }));
+    const out: Edge[] = edges.map((e) => ({ ...e, markerEnd: marker, focusable: false }));
     gen.chain.steps.forEach((s, i) => {
       if (s.data.kind !== "step" || s.data.uses !== "restart") return;
       const pos = Number(s.data.params.position || "0");
@@ -226,12 +338,7 @@ function Builder(props: WorkflowBuilderProps) {
 
   // ---------- graph operations ----------
   const apply = useCallback(
-    (
-      nextNodes: WfNode[],
-      nextEdges: Edge[],
-      select?: string,
-      relayout = true,
-    ) => {
+    (nextNodes: WfNode[], nextEdges: Edge[], select?: string) => {
       // keep each restart step pointing at the same target step when the chain changes
       const before = walk(nodesRef.current, edgesRef.current).steps;
       const after = walk(nextNodes, nextEdges).steps;
@@ -241,37 +348,19 @@ function Builder(props: WorkflowBuilderProps) {
         if (s.data.kind !== "step" || s.data.uses !== "restart") continue;
         const target = before[Number(s.data.params.position || "0")];
         const ni = target ? newIndex.get(target.id) : undefined;
-        if (ni !== undefined && String(ni) !== s.data.params.position)
-          retarget.set(s.id, String(ni));
+        if (ni !== undefined && String(ni) !== s.data.params.position) retarget.set(s.id, String(ni));
       }
       if (retarget.size)
         nextNodes = nextNodes.map((n) =>
           retarget.has(n.id) && n.data.kind === "step"
-            ? {
-                ...n,
-                data: {
-                  ...n.data,
-                  params: { ...n.data.params, position: retarget.get(n.id)! },
-                },
-              }
+            ? { ...n, data: { ...n.data, params: { ...n.data.params, position: retarget.get(n.id)! } } }
             : n,
         );
-      const laid = relayout ? layout(nextNodes, nextEdges) : nextNodes;
-      setNodes(
-        select ? laid.map((n) => ({ ...n, selected: n.id === select })) : laid,
-      );
+      const laid = layout(nextNodes, nextEdges);
+      setNodes(select ? laid.map((n) => ({ ...n, selected: n.id === select })) : laid);
       setEdges(nextEdges);
     },
     [setNodes, setEdges],
-  );
-
-  const fit = useCallback(
-    (delay = 150) =>
-      window.setTimeout(
-        () => rf.fitView({ padding: 0.15, maxZoom: 0.9, duration: 250 }),
-        delay,
-      ),
-    [rf],
   );
 
   const loadYaml = useCallback(
@@ -279,55 +368,50 @@ function Builder(props: WorkflowBuilderProps) {
       const g = parseWorkflow(text, catalog);
       setNodes(layout(g.nodes, g.edges));
       setEdges(g.edges);
+      fit();
     },
-    [catalog, setNodes, setEdges],
+    [catalog, setNodes, setEdges, fit],
   );
 
+  /** Where a step dropped at flow y goes in the column: after the last block above it. */
+  const afterForY = useCallback((y: number): string => {
+    const chain = walk(nodesRef.current, edgesRef.current);
+    const column = mainColumn(chain);
+    let after = column[chain.condition ? 1 : 0];
+    for (const s of chain.steps) {
+      const mid = s.position.y + (s.height ?? 100) / 2;
+      if (mid < y) after = s.id;
+    }
+    return after;
+  }, []);
+
   const addItem = useCallback(
-    (item: PaletteItem, dropAt?: { x: number; y: number }) => {
+    (item: PaletteItem, opts: { after?: string } = {}) => {
       if (readOnly) return;
-      const chain = walk(nodes, edges);
+      const cur = nodesRef.current;
+      const curEdges = edgesRef.current;
+      const chain = walk(cur, curEdges);
       const column = mainColumn(chain);
       if (item.kind === "event") {
         const id = newId("event");
-        const node: WfNode = {
-          id,
-          type: "event",
-          position: dropAt ?? { x: 0, y: 0 },
-          data: { kind: "event", event: item.id, param: "" },
-        };
         apply(
-          [...nodes, node],
-          [
-            ...edges,
-            styleEdge({ id: newId("e"), source: id, target: WORKFLOW_ID }),
-          ],
+          [...cur, { id, type: "event", position: { x: 0, y: 0 }, data: { kind: "event", event: item.id, param: "" } }],
+          [...curEdges, styleEdge({ id: newId("e"), source: id, target: WORKFLOW_ID })],
           id,
-          !dropAt,
         );
         return;
       }
       if (item.kind === "schedule") {
         if (chain.schedule) {
-          apply(nodes, edges, chain.schedule.id, false);
-          flash("A workflow has one schedule: selected the existing one.");
+          apply(cur, curEdges, chain.schedule.id);
+          flash(t("wfbOneSchedule"));
           return;
         }
         const id = newId("schedule");
-        const node: WfNode = {
-          id,
-          type: "schedule",
-          position: dropAt ?? { x: 0, y: 0 },
-          data: { kind: "schedule", after: "1d", batchSize: "100" },
-        };
         apply(
-          [...nodes, node],
-          [
-            ...edges,
-            styleEdge({ id: newId("e"), source: id, target: WORKFLOW_ID }),
-          ],
+          [...cur, { id, type: "schedule", position: { x: 0, y: 0 }, data: { kind: "schedule", after: "1d", batchSize: "100" } }],
+          [...curEdges, styleEdge({ id: newId("e"), source: id, target: WORKFLOW_ID })],
           id,
-          !dropAt,
         );
         return;
       }
@@ -337,48 +421,38 @@ function Builder(props: WorkflowBuilderProps) {
           const c = chain.condition;
           const d = c.data as ConditionData;
           const data: ConditionData =
-            d.raw !== null
-              ? { ...d, raw: `${d.raw} and ${item.id}()` }
-              : { ...d, terms: [...d.terms, term] };
-          apply(
-            nodes.map((n) => (n.id === c.id ? { ...n, data } : n)),
-            edges,
-            c.id,
-            false,
-          );
+            d.raw !== null ? { ...d, raw: `${d.raw} and ${item.id}()` } : { ...d, terms: [...d.terms, term] };
+          apply(cur.map((n) => (n.id === c.id ? { ...n, data } : n)), curEdges, c.id);
           return;
         }
         const id = newId("condition");
-        const node: WfNode = {
-          id,
-          type: "condition",
-          position: dropAt ?? { x: 0, y: 0 },
-          data: { kind: "condition", op: "and", terms: [term], raw: null },
-        };
-        if (dropAt) return apply([...nodes, node], edges, id, false);
         const col = [WORKFLOW_ID, id, ...column.slice(1)];
-        apply([...nodes, node], rebuildColumn(edges, col), id);
+        apply(
+          [...cur, { id, type: "condition", position: { x: 0, y: 0 }, data: { kind: "condition", op: "and", terms: [term], raw: null } }],
+          rebuildColumn(curEdges, col),
+          id,
+        );
+        return;
+      }
+      const def = catalog.step(item.id);
+      if (def && blocked && def.category === blocked) {
+        flash(t("wfbCannotMixSteps"));
         return;
       }
       const id = newId("step");
       const data = emptyStep(item.id, catalog);
-      if (item.id === "restart") data.params.position = "0";
-      const node: WfNode = {
-        id,
-        type: "step",
-        position: dropAt ?? { x: 0, y: 0 },
-        data,
-      };
-      if (dropAt) return apply([...nodes, node], edges, id, false);
-      const sel = nodes.find((n) => n.selected);
-      const at =
-        sel && column.includes(sel.id)
-          ? column.indexOf(sel.id) + 1
-          : column.length;
+      const sel = cur.find((n) => n.selected);
+      const afterId =
+        opts.after && column.includes(opts.after)
+          ? opts.after
+          : sel && column.includes(sel.id) && sel.data.kind === "step"
+            ? sel.id
+            : column[column.length - 1];
+      const at = column.indexOf(afterId) + 1;
       const col = [...column.slice(0, at), id, ...column.slice(at)];
-      apply([...nodes, node], rebuildColumn(edges, col), id);
+      apply([...cur, { id, type: "step", position: { x: 0, y: 0 }, data }], rebuildColumn(curEdges, col), id);
     },
-    [nodes, edges, apply, catalog, readOnly, flash],
+    [apply, catalog, readOnly, flash, blocked, t],
   );
 
   const deleteNodes = useCallback(
@@ -388,51 +462,52 @@ function Builder(props: WorkflowBuilderProps) {
       const chain = walk(nodesRef.current, edgesRef.current);
       const column = mainColumn(chain);
       const remaining = nodesRef.current.filter((n) => !del.has(n.id));
-      let nextEdges = edgesRef.current.filter(
-        (e) => !del.has(e.source) && !del.has(e.target),
-      );
+      let nextEdges = edgesRef.current.filter((e) => !del.has(e.source) && !del.has(e.target));
       if (column.some((id) => del.has(id)))
-        nextEdges = rebuildColumn(
-          nextEdges,
-          column.filter((id) => !del.has(id)),
-        );
-      apply(remaining, nextEdges, undefined, true);
+        nextEdges = rebuildColumn(nextEdges, column.filter((id) => !del.has(id)));
+      apply(remaining, nextEdges);
+      flash(t("wfbDeleted", { count: del.size }), true);
     },
-    [apply],
+    [apply, flash, t],
   );
 
   const moveStep = useCallback(
     (id: string, dir: -1 | 1) => {
-      const chain = walk(nodes, edges);
+      const chain = walk(nodesRef.current, edgesRef.current);
       const column = mainColumn(chain);
       const i = column.indexOf(id);
       const firstStep = column.length - chain.steps.length;
       const j = i + dir;
       if (i < firstStep || j < firstStep || j >= column.length) return;
       [column[i], column[j]] = [column[j], column[i]];
-      apply(nodes, rebuildColumn(edges, column), id);
+      apply(nodesRef.current, rebuildColumn(edgesRef.current, column), id);
     },
-    [nodes, edges, apply],
+    [apply],
   );
 
   const updateData = useCallback(
-    (id: string, data: AnyData) =>
-      setNodes((ns) => ns.map((n) => (n.id === id ? { ...n, data } : n))),
+    (id: string, data: AnyData) => setNodes((ns) => ns.map((n) => (n.id === id ? { ...n, data } : n))),
     [setNodes],
   );
+
+  const updateWorkflow = (patch: Partial<WorkflowData>) => {
+    if (wf) updateData(WORKFLOW_ID, { ...wf, ...patch });
+  };
 
   const selectNode = useCallback(
-    (id: string) =>
-      setNodes((ns) => ns.map((n) => ({ ...n, selected: n.id === id }))),
+    (id: string) => setNodes((ns) => ns.map((n) => ({ ...n, selected: n.id === id }))),
     [setNodes],
   );
 
-  // Node deletion from the keyboard goes through deleteNodes, which keeps the chain connected.
+  const closeInspector = useCallback(
+    () => setNodes((ns) => ns.map((n) => (n.selected ? { ...n, selected: false } : n))),
+    [setNodes],
+  );
+
+  // Keyboard deletion goes through deleteNodes, which keeps the chain connected.
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {
-      const removed = changes
-        .filter((c) => c.type === "remove")
-        .map((c) => (c as { id: string }).id);
+      const removed = changes.filter((c) => c.type === "remove").map((c) => (c as { id: string }).id);
       const rest = changes.filter((c) => c.type !== "remove");
       if (rest.length) onNodesChangeBase(rest);
       if (removed.length && !readOnly) deleteNodes(removed);
@@ -440,50 +515,26 @@ function Builder(props: WorkflowBuilderProps) {
     [onNodesChangeBase, deleteNodes, readOnly],
   );
 
-  const onEdgesChange = useCallback(
-    (changes: EdgeChange[]) =>
-      onEdgesChangeBase(
-        readOnly ? changes.filter((c) => c.type !== "remove") : changes,
-      ),
-    [onEdgesChangeBase, readOnly],
-  );
+  // The column's edges follow from the order of its blocks, so they are never edited directly.
+  const onEdgesChange = useCallback(() => {}, []);
 
-  // ---------- connections ----------
-  const isValidConnection = useCallback(
-    (c: Connection) => {
-      if (!c.source || !c.target || c.source === c.target) return false;
-      const s = nodes.find((n) => n.id === c.source);
-      const t = nodes.find((n) => n.id === c.target);
-      if (!s || !t) return false;
-      if (s.data.kind === "event" || s.data.kind === "schedule")
-        return t.data.kind === "workflow";
-      if (t.data.kind === "workflow") return false;
-      if (t.data.kind === "condition") return s.data.kind === "workflow";
-      return true;
+  /** Dropping a dragged step reorders the column by height on the canvas, then snaps it back in line. */
+  const onNodeDragStop = useCallback(
+    (_: unknown, node: Node<AnyData>) => {
+      if (node.data.kind !== "step") return;
+      const chain = walk(nodesRef.current, edgesRef.current);
+      if (!chain.steps.some((s) => s.id === node.id)) return;
+      const mid = (n: WfNode) => n.position.y + (n.height ?? 100) / 2;
+      const steps = chain.steps
+        .map((s) => (s.id === node.id ? { ...s, position: node.position } : s))
+        .sort((a, b) => mid(a) - mid(b));
+      const column = [WORKFLOW_ID, ...(chain.condition ? [chain.condition.id] : []), ...steps.map((s) => s.id)];
+      apply(nodesRef.current, rebuildColumn(edgesRef.current, column), node.id);
     },
-    [nodes],
+    [apply],
   );
 
-  const onConnect = useCallback(
-    (c: Connection) => {
-      if (!c.source || !c.target) return;
-      const s = nodes.find((n) => n.id === c.source);
-      const isTrigger = s?.data.kind === "event" || s?.data.kind === "schedule";
-      setEdges((es) => {
-        // the step chain is linear: one edge out of each node, one edge into each step or condition
-        const filtered = isTrigger
-          ? es.filter((e) => e.source !== c.source)
-          : es.filter((e) => e.source !== c.source && e.target !== c.target);
-        return [
-          ...filtered,
-          styleEdge({ id: newId("e"), source: c.source!, target: c.target! }),
-        ];
-      });
-    },
-    [nodes, setEdges],
-  );
-
-  // ---------- drag and drop ----------
+  // ---------- drag and drop from the palette ----------
   const onDrop = useCallback(
     (e: DragEvent) => {
       e.preventDefault();
@@ -491,33 +542,74 @@ function Builder(props: WorkflowBuilderProps) {
       if (!raw) return;
       const item = JSON.parse(raw) as PaletteItem;
       const p = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
-      addItem(item, { x: p.x - NODE_WIDTH / 2, y: p.y - 30 });
+      addItem(item, item.kind === "step" ? { after: afterForY(p.y) } : {});
     },
-    [rf, addItem],
+    [rf, addItem, afterForY],
   );
 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(gen.yaml);
-      flash("YAML copied to the clipboard");
+      flash(t("wfbYamlCopied"));
     } catch {
-      flash("The browser did not allow copying");
+      flash(t("wfbCopyBlocked"));
     }
   };
 
-  // Refit when blocks or connections are added or removed, but not on every edit of a field.
-  const structure = useMemo(
-    () =>
-      nodes.map((n) => n.id).join(",") +
-      "|" +
-      edges.map((e) => `${e.source}>${e.target}`).join(","),
-    [nodes, edges],
-  );
+  // ---------- examples ----------
+  const loadExample = (ex: WorkflowExample) => {
+    try {
+      loadYaml(ex.yaml);
+      flash(t("wfbExampleLoaded", { title: t(ex.titleKey) }), true);
+    } catch (err) {
+      flash((err as Error).message);
+    }
+  };
+  const pickExample = (ex: WorkflowExample) => {
+    setExamplesOpen(false);
+    if (hasContent(nodesRef.current)) setPendingExample(ex);
+    else loadExample(ex);
+  };
+
+  // ---------- keyboard ----------
   const inspecting = !!selected && !readOnly;
   useEffect(() => {
-    const t = fit(80);
-    return () => window.clearTimeout(t);
-  }, [fit, structure]);
+    if (readOnly) return;
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && !isTyping(e.target)) {
+        const k = e.key.toLowerCase();
+        if (k === "z" && !e.shiftKey) {
+          e.preventDefault();
+          history.undo();
+        } else if ((k === "z" && e.shiftKey) || k === "y") {
+          e.preventDefault();
+          history.redo();
+        }
+      } else if (e.key === "Escape" && !e.defaultPrevented) {
+        if (insert) setInsert(null);
+        else if (inspecting) closeInspector();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [readOnly, history, insert, inspecting, closeInspector]);
+
+  // ---------- inspector placement ----------
+  const canvasHeight = canvasSize.height;
+  // Expanded, the inspector takes what the canvas can spare, keeping a sliver of the block in view.
+  const inspectorWidth = inspectorWide
+    ? Math.max(
+        INSPECTOR_WIDTH,
+        Math.min(INSPECTOR_WIDE, canvasSize.width - CANVAS_PAD * 2 - INSPECTOR_GAP - NODE_PEEK),
+      )
+    : INSPECTOR_WIDTH;
+  const inspectorHeight = Math.max(
+    240,
+    inspectorWide
+      ? canvasHeight - CANVAS_PAD * 2
+      : Math.min(INSPECTOR_MAX_HEIGHT, canvasHeight - CANVAS_PAD * 2),
+  );
 
   // Cards are laid out before React Flow has measured them, and grow as their fields are edited.
   // Once heights are known, re-run the layout whenever a card in the column overlaps the next.
@@ -526,7 +618,7 @@ function Builder(props: WorkflowBuilderProps) {
     for (let i = 1; i < col.length; i++) {
       const a = nodes.find((n) => n.id === col[i - 1]);
       const b = nodes.find((n) => n.id === col[i]);
-      if (a?.height && b && b.position.y < a.position.y + a.height + 16)
+      if (a?.height && b && !b.dragging && b.position.y < a.position.y + a.height + 16)
         return col.map((id) => nodes.find((n) => n.id === id)?.height).join(",");
     }
     return null;
@@ -536,53 +628,22 @@ function Builder(props: WorkflowBuilderProps) {
     setNodes((ns) => layout(ns, edgesRef.current));
   }, [overlapKey, setNodes]);
 
-  useEffect(() => {
-    const el = canvasRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() =>
-      setCanvasSize({ width: el.clientWidth, height: el.clientHeight }),
-    );
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  const canvasHeight = canvasSize.height;
-  // Expanded, the inspector takes what the canvas can spare, keeping a sliver of the block in view.
-  const inspectorWidth = inspectorWide
-    ? Math.max(
-        INSPECTOR_WIDTH,
-        Math.min(
-          INSPECTOR_WIDE,
-          canvasSize.width - CANVAS_PAD * 2 - INSPECTOR_GAP - NODE_PEEK,
-        ),
-      )
-    : INSPECTOR_WIDTH;
-  const inspectorHeight = Math.max(
-    240,
-    inspectorWide
-      ? canvasHeight - CANVAS_PAD - CANVAS_PAD_TOP
-      : Math.min(INSPECTOR_MAX_HEIGHT, canvasHeight - CANVAS_PAD - CANVAS_PAD_TOP),
-  );
-
-  // The inspector opens beside the selected block. Pan just enough that both stay in view.
+  // The inspector opens beside the selected block. Pan only when it would be cut off.
   const selectedId = inspecting ? selected!.id : null;
   useEffect(() => {
     if (!selectedId) return;
-    const t = window.setTimeout(() => {
+    const id = window.setTimeout(() => {
       const node = rf.getNode(selectedId);
       const box = canvasRef.current?.getBoundingClientRect();
       if (!node || !box) return;
       const { x, y, zoom } = rf.getViewport();
       const pad = CANVAS_PAD;
-      const padTop = CANVAS_PAD_TOP;
       const left = node.position.x * zoom + x;
       const top = node.position.y * zoom + y;
-      const right =
-        (node.position.x + (node.width ?? NODE_WIDTH)) * zoom +
-        x +
-        INSPECTOR_GAP +
-        inspectorWidth;
-      const height = inspectorHeight;
       const nodeRight = left + (node.width ?? NODE_WIDTH) * zoom;
+      const right = nodeRight + INSPECTOR_GAP + inspectorWidth;
+      const shown = canvasRef.current?.querySelector<HTMLElement>('[data-testid="wfb-inspector"]');
+      const height = Math.min(inspectorHeight, shown?.offsetHeight ?? inspectorHeight);
       let dx = 0;
       let dy = 0;
       if (right > box.width - pad) dx = box.width - pad - right;
@@ -592,12 +653,54 @@ function Builder(props: WorkflowBuilderProps) {
         dx = right + whole <= box.width - pad ? whole : Math.max(dx, pad + NODE_PEEK - nodeRight);
       }
       if (top + height > box.height - pad) dy = box.height - pad - (top + height);
-      if (top + dy < padTop) dy = padTop - top;
-      if (dx || dy) rf.setViewport({ x: x + dx, y: y + dy, zoom }, { duration: 200 });
+      if (top + dy < pad) dy = pad - top;
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1)
+        rf.setViewport({ x: x + dx, y: y + dy, zoom }, { duration: 200 });
     }, 120);
-    return () => window.clearTimeout(t);
+    return () => window.clearTimeout(id);
   }, [selectedId, rf, inspectorWidth, inspectorHeight]);
 
+  // ---------- issue actions ----------
+  const endOfColumn = useCallback(() => {
+    const chain = walk(nodesRef.current, edgesRef.current);
+    const column = mainColumn(chain);
+    return rf.getNode(column[column.length - 1]);
+  }, [rf]);
+
+  const openInsertBelow = useCallback(
+    (mode: InsertMode, node: Node | undefined, after?: string) => {
+      const box = canvasRef.current?.getBoundingClientRect();
+      if (!node || !box) return;
+      const { x, y, zoom } = rf.getViewport();
+      const below = {
+        x: box.left + node.position.x * zoom + x,
+        y: box.top + (node.position.y + (node.height ?? 80)) * zoom + y + 12,
+      };
+      const above = {
+        x: box.left + node.position.x * zoom + x,
+        y: box.top + node.position.y * zoom + y - 370,
+      };
+      openInsertAt(mode, mode === "trigger" ? above : below, after);
+    },
+    [rf, openInsertAt],
+  );
+
+  const onAction = (action: IssueAction, nodeId?: string) => {
+    if (action === "focus-name") nameRef.current?.focus();
+    else if (action === "add-trigger") openInsertBelow("trigger", rf.getNode(WORKFLOW_ID));
+    else if (action === "add-step") {
+      const last = endOfColumn();
+      openInsertBelow("step", last, last?.id);
+    } else if (action === "add-condition")
+      addItem({ kind: "condition", id: catalog.conditions[0]?.id ?? "has-role" });
+    else if (action === "fix-restart" && nodeId) {
+      const n = nodesRef.current.find((x) => x.id === nodeId);
+      if (n?.data.kind === "step") updateData(nodeId, { ...n.data, params: { ...n.data.params, position: "0" } });
+      selectNode(nodeId);
+    }
+  };
+
+  // ---------- YAML pane ----------
   const startResize = (e: ReactPointerEvent) => {
     e.preventDefault();
     const startX = e.clientX;
@@ -621,24 +724,25 @@ function Builder(props: WorkflowBuilderProps) {
     window.addEventListener("pointerup", up);
   };
 
+  const toggleYaml = () =>
+    setYamlCollapsed((c) => {
+      writePref(YAML_COLLAPSED_KEY, String(!c));
+      return !c;
+    });
+
   const toggleMinimap = () =>
     setMinimapOpen((o) => {
       writePref(MINIMAP_KEY, o ? "closed" : "open");
       return !o;
     });
 
+  // ---------- palette ----------
   const q = query.trim().toLowerCase();
-  const events = catalog.events.filter((e) =>
-    matches(q, e.label, e.id, e.description),
-  );
-  const showSchedule = matches(q, "schedule", "sweep periodically");
-  const conditions = catalog.conditions.filter((c) =>
-    matches(q, c.label, c.id, c.description),
-  );
+  const events = catalog.events.filter((e) => matches(q, e.label, e.id, e.description));
+  const showSchedule = matches(q, t("wfbSchedule"), "schedule", t("wfbScheduleDescription"));
+  const conditions = catalog.conditions.filter((c) => matches(q, c.label, c.id, c.description));
   const stepsFor = (category: StepCategory) =>
-    catalog.steps.filter(
-      (s) => s.category === category && matches(q, s.label, s.id, s.description),
-    );
+    catalog.steps.filter((s) => s.category === category && matches(q, s.label, s.id, s.description));
   const nothingMatches =
     !!q &&
     !events.length &&
@@ -647,13 +751,125 @@ function Builder(props: WorkflowBuilderProps) {
     !catalog.steps.some((s) => matches(q, s.label, s.id, s.description));
 
   const highlight = hovered ?? selected?.id ?? null;
+  const empty =
+    !readOnly &&
+    !gen.chain.events.length &&
+    !gen.chain.schedule &&
+    !gen.chain.condition &&
+    !gen.chain.steps.length;
+
+  // timing for the selected step
+  const selIndex = selected ? ctx.stepIndex.get(selected.id) : undefined;
+  let selTiming: InspectorTiming | undefined;
+  if (selIndex !== undefined) {
+    const next = gen.chain.steps[selIndex + 1];
+    const nextMs = next?.data.kind === "step" ? durationMs(next.data.after) : undefined;
+    selTiming = { ...timings[selIndex], nextDays: nextMs !== undefined ? Math.floor(nextMs / DAY_MS) : undefined };
+  }
+
+  // the "+" below the last block in the column
+  const last = !readOnly ? nodes.find((n) => n.id === mainColumn(gen.chain).at(-1)) : undefined;
+
+  const gridStyle = {
+    "--wfb-yaml-w": yamlCollapsed || narrow ? "36px" : `${yamlWidth}px`,
+  } as CSSProperties;
 
   return (
     <div className="wfb-host" ref={hostRef}>
+      <div className="wfb-topbar">
+        {readOnly ? (
+          <strong className="wfb-topbar-name">{wf?.name}</strong>
+        ) : (
+          <>
+            <label className="wfb-topbar-label" htmlFor="wfb-field-name">
+              {t("wfbName")} <span className="wfb-required">*</span>
+            </label>
+            <TextInput
+              ref={nameRef}
+              id="wfb-field-name"
+              data-testid="wfb-field-name"
+              className="wfb-topbar-input"
+              value={wf?.name ?? ""}
+              placeholder={t("wfbNamePlaceholder")}
+              validated={wf && !wf.name.trim() ? "error" : "default"}
+              aria-describedby="wfb-name-help"
+              onChange={(_, v) => updateWorkflow({ name: v })}
+            />
+            <span id="wfb-name-help" className="wfb-sr-only">
+              {t("wfbNameHelp")}
+            </span>
+            <Switch
+              id="wfb-field-enabled"
+              data-testid="wfb-field-enabled"
+              label={t("wfbEnabled")}
+              labelOff={t("wfbDisabled")}
+              isChecked={wf?.enabled ?? true}
+              onChange={(_, c) => updateWorkflow({ enabled: c })}
+            />
+            <span className="wfb-topbar-spacer" />
+            <Tooltip content={t("wfbUndoShortcut", { key: `${MOD}Z` })}>
+              <Button
+                variant="plain"
+                aria-label={t("wfbUndo")}
+                data-testid="wfb-undo"
+                isDisabled={!history.canUndo}
+                onClick={history.undo}
+              >
+                <UndoIcon />
+              </Button>
+            </Tooltip>
+            <Tooltip content={t("wfbRedoShortcut", { key: isMac ? "⇧⌘Z" : "Ctrl+Y" })}>
+              <Button
+                variant="plain"
+                aria-label={t("wfbRedo")}
+                data-testid="wfb-redo"
+                isDisabled={!history.canRedo}
+                onClick={history.redo}
+              >
+                <RedoIcon />
+              </Button>
+            </Tooltip>
+            {props.allowExamples && (
+              <Dropdown
+                isOpen={examplesOpen}
+                onOpenChange={setExamplesOpen}
+                popperProps={{ position: "right" }}
+                toggle={(ref) => (
+                  <MenuToggle
+                    ref={ref}
+                    variant="secondary"
+                    className="wfb-examples-toggle"
+                    icon={<LightbulbIcon />}
+                    isExpanded={examplesOpen}
+                    onClick={() => setExamplesOpen((o) => !o)}
+                    data-testid="wfb-examples"
+                  >
+                    {t("wfbExamples")}
+                  </MenuToggle>
+                )}
+              >
+                <DropdownList className="wfb-examples-list">
+                  {EXAMPLES.map((ex) => (
+                    <DropdownItem
+                      key={ex.titleKey}
+                      description={t(ex.descriptionKey)}
+                      data-testid={`wfb-example-${ex.titleKey}`}
+                      onClick={() => pickExample(ex)}
+                    >
+                      {t(ex.titleKey)}
+                    </DropdownItem>
+                  ))}
+                </DropdownList>
+              </Dropdown>
+            )}
+          </>
+        )}
+      </div>
+
       <div
-        className={`wfb ${readOnly ? "is-readonly" : ""}`}
+        className={`wfb ${readOnly ? "is-readonly" : ""} ${narrow ? "is-narrow" : ""}`}
         data-testid="workflow-builder"
-        style={{ "--wfb-yaml-w": `${yamlWidth}px` } as CSSProperties}
+        style={gridStyle}
       >
         {!readOnly && (
           <aside className="wfb-palette" data-testid="wfb-palette">
@@ -662,45 +878,32 @@ function Builder(props: WorkflowBuilderProps) {
                 <SearchIcon className="wfb-search-icon" />
                 <input
                   type="search"
-                  aria-label="Search blocks"
-                  placeholder="Search blocks"
+                  aria-label={t("wfbSearchBlocks")}
+                  placeholder={t("wfbSearchBlocks")}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+                  onKeyDown={(e) => e.key === "Escape" && (e.preventDefault(), setQuery(""))}
                   data-testid="wfb-palette-search"
                 />
                 {query && (
                   <button
                     type="button"
                     className="wfb-search-clear"
-                    aria-label="Clear search"
+                    aria-label={t("wfbClearSearch")}
                     onClick={() => setQuery("")}
                   >
                     <TimesIcon />
                   </button>
                 )}
               </div>
-              <Tooltip
-                content={
-                  <div>
-                    <strong>Click</strong> a block to add it (a step goes after
-                    the selected step), or <strong>drag</strong> it onto the
-                    canvas and connect it.
-                  </div>
-                }
-              >
-                <Button
-                  variant="plain"
-                  size="sm"
-                  aria-label="How to add blocks"
-                  className="wfb-palette-help"
-                >
+              <Tooltip content={<div>{t("wfbPaletteHelp")}</div>}>
+                <Button variant="plain" size="sm" aria-label={t("wfbPaletteHelpLabel")} className="wfb-palette-help">
                   <OutlinedQuestionCircleIcon />
                 </Button>
               </Tooltip>
             </div>
             {(events.length > 0 || showSchedule) && (
-              <PaletteSection title="Triggers">
+              <PaletteSection title={t("wfbTriggers")}>
                 {events.map((e) => (
                   <PaletteBtn
                     key={e.id}
@@ -708,8 +911,7 @@ function Builder(props: WorkflowBuilderProps) {
                     item={{ kind: "event", id: e.id }}
                     tone="event"
                     label={e.label}
-                    sub={e.id}
-                    title={e.description ?? e.id}
+                    title={`${e.description ?? ""} (${e.id})`}
                     onAdd={addItem}
                   />
                 ))}
@@ -718,16 +920,15 @@ function Builder(props: WorkflowBuilderProps) {
                     testId="wfb-add-schedule"
                     item={{ kind: "schedule" }}
                     tone="schedule"
-                    label="Schedule"
-                    sub="schedule: after, batch-size"
-                    title="Sweep the realm periodically"
+                    label={t("wfbSchedule")}
+                    title={t("wfbScheduleDescription")}
                     onAdd={addItem}
                   />
                 )}
               </PaletteSection>
             )}
             {conditions.length > 0 && (
-              <PaletteSection title="Conditions (if)">
+              <PaletteSection title={t("wfbConditions")}>
                 {conditions.map((c) => (
                   <PaletteBtn
                     key={c.id}
@@ -735,24 +936,18 @@ function Builder(props: WorkflowBuilderProps) {
                     item={{ kind: "condition", id: c.id }}
                     tone="condition"
                     label={c.label}
-                    sub={c.id}
-                    title={c.description ?? c.id}
+                    title={`${c.description ?? ""} (${c.id})`}
                     onAdd={addItem}
                   />
                 ))}
               </PaletteSection>
             )}
-            {(
-              [
-                ["user", "User steps"],
-                ["client", "Client steps"],
-                ["flow", "Flow control"],
-              ] as [StepCategory, string][]
-            ).map(([category, title]) => {
+            {STEP_GROUPS.map(([category, key]) => {
               const steps = stepsFor(category);
               if (!steps.length) return null;
+              const off = blocked === category;
               return (
-                <PaletteSection key={category} title={title}>
+                <PaletteSection key={category} title={t(key)} note={off ? t("wfbCannotMixSteps") : undefined}>
                   {steps.map((s) => (
                     <PaletteBtn
                       key={s.id}
@@ -760,23 +955,16 @@ function Builder(props: WorkflowBuilderProps) {
                       item={{ kind: "step", id: s.id }}
                       tone={s.tone ?? "step"}
                       label={s.label}
-                      sub={s.id}
-                      title={s.description ?? s.id}
+                      title={off ? t("wfbCannotMixSteps") : `${s.description ?? ""} (${s.id})`}
+                      disabled={off}
                       onAdd={addItem}
                     />
                   ))}
                 </PaletteSection>
               );
             })}
-            {nothingMatches && (
-              <p className="wfb-hint">No blocks match "{query.trim()}".</p>
-            )}
-            {catalog.source === "serverinfo" && (
-              <p className="wfb-hint">
-                The workflow catalog endpoint is not available, so blocks come
-                from serverinfo and their parameters are edited as free text.
-              </p>
-            )}
+            {nothingMatches && <p className="wfb-hint">{t("wfbNoBlocksMatch", { query: query.trim() })}</p>}
+            {catalog.source === "serverinfo" && <p className="wfb-hint">{t("wfbCatalogFallback")}</p>}
           </aside>
         )}
 
@@ -795,9 +983,11 @@ function Builder(props: WorkflowBuilderProps) {
               edgeTypes={edgeTypes}
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
-              onConnect={readOnly ? undefined : onConnect}
-              isValidConnection={isValidConnection}
-              nodesConnectable={!readOnly}
+              onNodeDragStop={onNodeDragStop}
+              nodesConnectable={false}
+              nodesDraggable={!readOnly}
+              edgesFocusable={false}
+              edgesUpdatable={false}
               onNodeMouseEnter={(_, n) => setHovered(n.id)}
               onNodeMouseLeave={() => setHovered(null)}
               deleteKeyCode={readOnly ? null : ["Backspace", "Delete"]}
@@ -806,7 +996,7 @@ function Builder(props: WorkflowBuilderProps) {
               proOptions={{ hideAttribution: true }}
             >
               <Background gap={20} size={1} />
-              <Controls showInteractive={false} />
+              <Controls showInteractive={false} fitViewOptions={{ padding: 0.15, maxZoom: 0.9, duration: 250 }} />
               <Panel position="bottom-right" className="wfb-minimap-panel">
                 {minimapOpen && (
                   <MiniMap
@@ -820,14 +1010,36 @@ function Builder(props: WorkflowBuilderProps) {
                 <button
                   type="button"
                   className={`wfb-minimap-toggle ${minimapOpen ? "is-open" : ""}`}
-                  aria-label={minimapOpen ? "Hide minimap" : "Show minimap"}
-                  title={minimapOpen ? "Hide minimap" : "Show minimap"}
+                  aria-label={minimapOpen ? t("wfbHideMinimap") : t("wfbShowMinimap")}
+                  title={minimapOpen ? t("wfbHideMinimap") : t("wfbShowMinimap")}
                   data-testid="wfb-minimap-toggle"
                   onClick={toggleMinimap}
                 >
                   {minimapOpen ? <MinusIcon /> : <PlusIcon />}
                 </button>
               </Panel>
+              {last && !empty && (
+                <EdgeLabelRenderer>
+                  <button
+                    type="button"
+                    className="wfb-edge-add is-end nodrag nopan"
+                    style={{
+                      transform: `translate(-50%, 0) translate(${last.position.x + (last.width ?? NODE_WIDTH) / 2}px, ${
+                        last.position.y + (last.height ?? 80) + 18
+                      }px)`,
+                    }}
+                    aria-label={t("wfbAddStep")}
+                    title={t("wfbAddStep")}
+                    data-testid="wfb-add-step-end"
+                    onClick={(e) => {
+                      const r = e.currentTarget.getBoundingClientRect();
+                      openInsertAt("step", { x: r.right + 6, y: r.top }, last.id);
+                    }}
+                  >
+                    <PlusIcon />
+                  </button>
+                </EdgeLabelRenderer>
+              )}
               {selected && !readOnly && (
                 <NodeToolbar
                   nodeId={selected.id}
@@ -839,114 +1051,160 @@ function Builder(props: WorkflowBuilderProps) {
                 >
                   <Inspector
                     key={selected.id}
-                    expanded={inspectorWide}
-                    onToggleExpanded={() => setInspectorWide((w) => !w)}
-                    style={{ width: inspectorWidth, maxHeight: inspectorHeight }}
                     node={selected}
                     catalog={catalog}
                     lookups={lookups}
-                    stepIndex={ctx.stepIndex.get(selected.id)}
+                    realm={props.realm}
+                    stepIndex={selIndex}
                     stepCount={gen.chain.steps.length}
+                    timing={selTiming}
+                    expanded={inspectorWide}
+                    onToggleExpanded={() => setInspectorWide((w) => !w)}
+                    style={{ width: inspectorWidth, maxHeight: inspectorHeight }}
                     onChange={(d) => updateData(selected.id, d)}
                     onDelete={() => deleteNodes([selected.id])}
                     onMove={(dir) => moveStep(selected.id, dir)}
-                    onClose={() =>
-                      setNodes((ns) => ns.map((n) => ({ ...n, selected: false })))
-                    }
+                    onClose={closeInspector}
                   />
                 </NodeToolbar>
               )}
             </ReactFlow>
           </CanvasContext.Provider>
-          <div className="wfb-canvas-tools">
-            <Button
-              size="sm"
-              variant="secondary"
-              icon={<MagicIcon />}
-              data-testid="wfb-tidy"
-              onClick={() => {
-                apply(nodes, edges);
-                fit();
-              }}
-            >
-              Tidy
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              icon={<ExpandIcon />}
-              onClick={() => fit(0)}
-            >
-              Fit
-            </Button>
-          </div>
-          {!readOnly && (
-            <div className="wfb-canvas-tools is-right">
-              <Dropdown
-                isOpen={examplesOpen}
-                onOpenChange={setExamplesOpen}
-                onSelect={() => setExamplesOpen(false)}
-                popperProps={{ position: "right" }}
-                toggle={(ref) => (
-                  <MenuToggle
-                    ref={ref}
-                    variant="secondary"
-                    className="wfb-examples-toggle"
-                    icon={<LightbulbIcon />}
-                    isExpanded={examplesOpen}
-                    onClick={() => setExamplesOpen((o) => !o)}
-                    data-testid="wfb-examples"
-                  >
-                    Examples
-                  </MenuToggle>
-                )}
-              >
-                <DropdownList className="wfb-examples-list">
-                  {EXAMPLES.map((ex) => (
-                    <DropdownItem
-                      key={ex.title}
-                      description={ex.description}
-                      onClick={() => {
-                        try {
-                          loadYaml(ex.yaml);
-                          flash(`Loaded "${ex.title}". It replaces the canvas.`);
-                        } catch (err) {
-                          flash((err as Error).message);
-                        }
-                      }}
-                    >
-                      {ex.title}
-                    </DropdownItem>
-                  ))}
-                </DropdownList>
-              </Dropdown>
+          {empty && (
+            <div className="wfb-empty" data-testid="wfb-empty">
+              <strong>{t("wfbEmptyTitle")}</strong>
+              <p>{t("wfbEmptyText")}</p>
+              <div className="wfb-empty-actions">
+                <Button
+                  size="sm"
+                  icon={<PlusIcon />}
+                  data-testid="wfb-empty-add-trigger"
+                  onClick={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect();
+                    openInsertAt("trigger", { x: r.left, y: r.bottom + 6 });
+                  }}
+                >
+                  {t("wfbAddTrigger")}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={<PlusIcon />}
+                  data-testid="wfb-empty-add-step"
+                  onClick={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect();
+                    openInsertAt("step", { x: r.left, y: r.bottom + 6 });
+                  }}
+                >
+                  {t("wfbAddStep")}
+                </Button>
+              </div>
+              {props.allowExamples && (
+                <>
+                  <span className="wfb-muted">{t("wfbOrStartFromExample")}</span>
+                  <div className="wfb-empty-examples">
+                    {EXAMPLES.filter((ex) => !ex.blank).map((ex) => (
+                      <button
+                        key={ex.titleKey}
+                        type="button"
+                        className="wfb-example-card"
+                        data-testid={`wfb-empty-example-${ex.titleKey}`}
+                        onClick={() => loadExample(ex)}
+                      >
+                        <span className="wfb-pi-label">{t(ex.titleKey)}</span>
+                        <span className="wfb-insert-desc">{t(ex.descriptionKey)}</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
           )}
-          {toast && <div className="wfb-toast">{toast}</div>}
+          {insert && (
+            <InsertMenu
+              mode={insert.mode}
+              catalog={catalog}
+              at={insert.at}
+              blocked={blocked}
+              onClose={() => setInsert(null)}
+              onPick={(item) => {
+                setInsert(null);
+                addItem(item, { after: insert.after });
+              }}
+            />
+          )}
+          {toast && (
+            <div className="wfb-toast" role="status">
+              {toast.msg}
+              {toast.undo && history.canUndo && (
+                <button
+                  type="button"
+                  className="wfb-toast-action"
+                  data-testid="wfb-toast-undo"
+                  onClick={() => {
+                    history.undo();
+                    setToast(null);
+                  }}
+                >
+                  {t("wfbUndo")}
+                </button>
+              )}
+            </div>
+          )}
         </section>
 
         <YamlPane
           result={gen}
+          catalog={catalog}
           highlight={highlight}
           readOnly={readOnly}
+          name={wf?.name ?? ""}
+          collapsed={yamlCollapsed}
+          onToggleCollapsed={toggleYaml}
           onHoverNode={setHovered}
           onSelectNode={selectNode}
           onApply={(text) => {
             loadYaml(text);
-            flash("Canvas rebuilt from the YAML");
+            flash(t("wfbCanvasRebuilt"), true);
           }}
           onCopy={copy}
-          onResizeStart={startResize}
+          onAction={onAction}
+          onResizeStart={narrow ? undefined : startResize}
         />
       </div>
+
+      <Modal
+        variant={ModalVariant.small}
+        title={t("wfbReplaceCanvasTitle")}
+        isOpen={!!pendingExample}
+        onClose={() => setPendingExample(null)}
+        actions={[
+          <Button
+            key="replace"
+            data-testid="wfb-confirm-example"
+            onClick={() => {
+              if (pendingExample) loadExample(pendingExample);
+              setPendingExample(null);
+            }}
+          >
+            {t("wfbReplace")}
+          </Button>,
+          <Button key="cancel" variant="link" onClick={() => setPendingExample(null)}>
+            {t("cancel")}
+          </Button>,
+        ]}
+      >
+        {pendingExample && t("wfbReplaceCanvasText", { title: t(pendingExample.titleKey) })}
+      </Modal>
     </div>
   );
 }
 
-function PaletteSection(props: { title: string; children: ReactNode }) {
+function PaletteSection(props: { title: string; note?: string; children: ReactNode }) {
   return (
     <div className="wfb-palette-section">
       <h3>{props.title}</h3>
+      {props.note && <p className="wfb-hint wfb-palette-note">{props.note}</p>}
       {props.children}
     </div>
   );
@@ -957,8 +1215,8 @@ function PaletteBtn(props: {
   item: PaletteItem;
   tone: string;
   label: string;
-  sub: string;
   title: string;
+  disabled?: boolean;
   onAdd: (i: PaletteItem) => void;
 }) {
   return (
@@ -967,7 +1225,8 @@ function PaletteBtn(props: {
       className={`wfb-palette-item wfb-tone-${props.tone}`}
       title={props.title}
       data-testid={props.testId}
-      draggable
+      disabled={props.disabled}
+      draggable={!props.disabled}
       onDragStart={(e) => {
         e.dataTransfer.setData(DND_TYPE, JSON.stringify(props.item));
         e.dataTransfer.effectAllowed = "move";
@@ -975,7 +1234,6 @@ function PaletteBtn(props: {
       onClick={() => props.onAdd(props.item)}
     >
       <span className="wfb-pi-label">{props.label}</span>
-      <span className="wfb-pi-sub">{props.sub}</span>
     </button>
   );
 }

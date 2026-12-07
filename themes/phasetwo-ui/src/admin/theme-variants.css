@@ -688,11 +688,12 @@
   & .pf-v5-c-tabs__link:hover {
     color: var(--p2-fg);
   }
-  /* The browser's default ring sat 6px inside the rounded tab; draw one that
-     follows the tab's corners, just outside it. */
+  /* The browser's default ring sat 6px inside the rounded tab. Draw one on
+     the tab's own edge, following its corners; inset, because the tab strip
+     scrolls and clips anything drawn outside a tab. */
   & .pf-v5-c-tabs__link:focus-visible {
     outline: 2px solid var(--p2-primary);
-    outline-offset: 2px;
+    outline-offset: -2px;
     border-radius: var(--p2-radius);
   }
   & .pf-v5-c-tabs__item.pf-m-current .pf-v5-c-tabs__link {
@@ -1015,6 +1016,9 @@
   }
   & .pf-v5-c-card > .kc-form-panel__body {
     padding: 0;
+  }
+  & .pf-v5-c-card > .kc-form-panel__body > .pf-v5-c-form {
+    padding-block-end: 0;
   }
   & .pf-v5-c-card__title,
   & .pf-v5-c-card__title-text {

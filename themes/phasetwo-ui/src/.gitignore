@@ -25,6 +25,7 @@
 # admin/realm-settings/GeneralTab.tsx
 # admin/realm-settings/RealmSettingsTabs.tsx
 # admin/user/EditUser.tsx
+# admin/workflows/WorkflowDetailForm.tsx
 # components/ui/button.tsx
 # components/ui/dropdown-menu.tsx
 # components/ui/select.tsx
@@ -326,7 +327,6 @@
 /admin/utils/useToggle.ts
 /admin/utils/useUpdateEffect.ts
 /admin/workflows/routes.ts
-/admin/workflows/WorkflowDetailForm.tsx
 /admin/workflows/WorkflowsSection.tsx
 /admin/assets/theme/login.css
 /admin/authentication/components/AddFlowDropdown.tsx

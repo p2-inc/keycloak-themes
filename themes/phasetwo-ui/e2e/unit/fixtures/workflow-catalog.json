@@ -1,0 +1,556 @@
+{
+  "events": [
+    {
+      "id": "user-created",
+      "label": "User created",
+      "description": "A user is added to the realm.",
+      "resourceType": "USERS",
+      "known": true
+    },
+    {
+      "id": "user-authenticated",
+      "label": "User authenticated",
+      "description": "A user authenticates to the realm.",
+      "resourceType": "USERS",
+      "argument": {
+        "label": "Client ID (optional)",
+        "placeholder": "account-console",
+        "required": false,
+        "lookup": "client"
+      },
+      "known": true
+    },
+    {
+      "id": "user-group-membership-added",
+      "label": "Joined group",
+      "description": "A user joins a group.",
+      "resourceType": "USERS",
+      "argument": {
+        "label": "Group name or path",
+        "placeholder": "/Contractors",
+        "required": true,
+        "lookup": "group"
+      },
+      "known": true
+    },
+    {
+      "id": "user-group-membership-removed",
+      "label": "Left group",
+      "description": "A user is removed from a group.",
+      "resourceType": "USERS",
+      "argument": {
+        "label": "Group name or path",
+        "placeholder": "/Contractors",
+        "required": true,
+        "lookup": "group"
+      },
+      "known": true
+    },
+    {
+      "id": "user-role-granted",
+      "label": "Role granted",
+      "description": "A role is granted to a user.",
+      "resourceType": "USERS",
+      "argument": {
+        "label": "Role name",
+        "placeholder": "admin",
+        "required": true,
+        "lookup": "role"
+      },
+      "known": true
+    },
+    {
+      "id": "user-role-revoked",
+      "label": "Role revoked",
+      "description": "A role is revoked from a user.",
+      "resourceType": "USERS",
+      "argument": {
+        "label": "Role name",
+        "placeholder": "admin",
+        "required": true,
+        "lookup": "role"
+      },
+      "known": true
+    },
+    {
+      "id": "user-federated-identity-added",
+      "label": "Identity provider linked",
+      "description": "A user is federated, or the account is linked to an identity provider.",
+      "resourceType": "USERS",
+      "argument": {
+        "label": "Identity provider alias (optional)",
+        "placeholder": "google",
+        "required": false,
+        "lookup": "idp"
+      },
+      "known": true
+    },
+    {
+      "id": "user-federated-identity-removed",
+      "label": "Identity provider unlinked",
+      "description": "A user's federated identity is removed or unlinked.",
+      "resourceType": "USERS",
+      "argument": {
+        "label": "Identity provider alias (optional)",
+        "placeholder": "google",
+        "required": false,
+        "lookup": "idp"
+      },
+      "known": true
+    },
+    {
+      "id": "client-created",
+      "label": "Client created",
+      "description": "A client is added to the realm.",
+      "resourceType": "CLIENTS",
+      "known": true
+    },
+    {
+      "id": "client-authenticated",
+      "label": "Client authenticated",
+      "description": "A client authenticates to the realm.",
+      "resourceType": "CLIENTS",
+      "known": true
+    }
+  ],
+  "conditions": [
+    {
+      "id": "has-user-attribute",
+      "label": "Has attribute",
+      "description": "The user has an attribute, optionally with a given value.",
+      "resourceType": "USERS",
+      "argument": {
+        "label": "name or name=value",
+        "placeholder": "department=engineering",
+        "required": true
+      },
+      "known": true
+    },
+    {
+      "id": "has-role",
+      "label": "Has role",
+      "description": "The user is granted a role.",
+      "resourceType": "USERS",
+      "argument": {
+        "label": "Role name",
+        "placeholder": "admin",
+        "required": true,
+        "lookup": "role"
+      },
+      "known": true
+    },
+    {
+      "id": "is-member-of",
+      "label": "Is member of",
+      "description": "The user is a member of a group.",
+      "resourceType": "USERS",
+      "argument": {
+        "label": "Group name or path",
+        "placeholder": "/Engineering",
+        "required": true,
+        "lookup": "group"
+      },
+      "known": true
+    },
+    {
+      "id": "has-identity-provider-link",
+      "label": "Has identity provider link",
+      "description": "The user is linked to an identity provider.",
+      "resourceType": "USERS",
+      "argument": {
+        "label": "Identity provider alias",
+        "placeholder": "google",
+        "required": true,
+        "lookup": "idp"
+      },
+      "known": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "notify-user",
+      "label": "Notify user",
+      "description": "Sends email notifications to users based on configurable templates",
+      "resourceTypes": [
+        "USERS"
+      ],
+      "category": "user",
+      "tone": "notify",
+      "params": [
+        {
+          "key": "subject",
+          "label": "Subject",
+          "type": "text",
+          "required": false,
+          "placeholder": "Welcome!"
+        },
+        {
+          "key": "message",
+          "label": "Message (text or HTML)",
+          "type": "textarea",
+          "required": false,
+          "placeholder": "<p>Hi ${user.firstName},</p>",
+          "help": "Supports ${user.firstName}, ${realm.displayName}, ${workflow.daysUntilNextStep} and others."
+        },
+        {
+          "key": "to",
+          "label": "To (optional)",
+          "type": "text",
+          "required": false,
+          "placeholder": "the user's email address"
+        }
+      ],
+      "known": true
+    },
+    {
+      "id": "grant-role",
+      "label": "Grant role",
+      "description": "Grants one or more roles to a user",
+      "resourceTypes": [
+        "USERS"
+      ],
+      "category": "user",
+      "params": [
+        {
+          "key": "role",
+          "label": "Roles",
+          "type": "list",
+          "required": true,
+          "placeholder": "developer",
+          "help": "One or more, comma separated. Several values are sent as a YAML list.",
+          "lookup": "role"
+        }
+      ],
+      "known": true
+    },
+    {
+      "id": "revoke-role",
+      "label": "Revoke role",
+      "description": "Revokes roles assigned to the user",
+      "resourceTypes": [
+        "USERS"
+      ],
+      "category": "user",
+      "params": [
+        {
+          "key": "role",
+          "label": "Roles",
+          "type": "list",
+          "required": true,
+          "placeholder": "developer",
+          "help": "One or more, comma separated. Several values are sent as a YAML list.",
+          "lookup": "role"
+        }
+      ],
+      "known": true
+    },
+    {
+      "id": "join-group",
+      "label": "Join group",
+      "description": "Adds user to one or more groups",
+      "resourceTypes": [
+        "USERS"
+      ],
+      "category": "user",
+      "params": [
+        {
+          "key": "group",
+          "label": "Groups",
+          "type": "list",
+          "required": true,
+          "placeholder": "/Engineering",
+          "help": "One or more, comma separated. Several values are sent as a YAML list.",
+          "lookup": "group"
+        }
+      ],
+      "known": true
+    },
+    {
+      "id": "leave-group",
+      "label": "Leave group",
+      "description": "Removes a user from one or more groups",
+      "resourceTypes": [
+        "USERS"
+      ],
+      "category": "user",
+      "params": [
+        {
+          "key": "group",
+          "label": "Groups",
+          "type": "list",
+          "required": true,
+          "placeholder": "/Engineering",
+          "help": "One or more, comma separated. Several values are sent as a YAML list.",
+          "lookup": "group"
+        }
+      ],
+      "known": true
+    },
+    {
+      "id": "add-required-action",
+      "label": "Add required action",
+      "description": "Adds a required action to the user",
+      "resourceTypes": [
+        "USERS"
+      ],
+      "category": "user",
+      "params": [
+        {
+          "key": "action",
+          "label": "Required action",
+          "type": "select",
+          "required": true,
+          "options": [
+            "UPDATE_PROFILE",
+            "VERIFY_EMAIL",
+            "CONFIGURE_TOTP",
+            "UPDATE_PASSWORD",
+            "webauthn-register",
+            "webauthn-register-passwordless",
+            "VERIFY_PROFILE",
+            "delete_credential",
+            "idp_link",
+            "CONFIGURE_RECOVERY_AUTHN_CODES",
+            "update_user_locale"
+          ],
+          "lookup": "required-action"
+        }
+      ],
+      "known": true
+    },
+    {
+      "id": "remove-required-action",
+      "label": "Remove required action",
+      "description": "Removes a required action from a user",
+      "resourceTypes": [
+        "USERS"
+      ],
+      "category": "user",
+      "params": [
+        {
+          "key": "action",
+          "label": "Required action",
+          "type": "select",
+          "required": true,
+          "options": [
+            "UPDATE_PROFILE",
+            "VERIFY_EMAIL",
+            "CONFIGURE_TOTP",
+            "UPDATE_PASSWORD",
+            "webauthn-register",
+            "webauthn-register-passwordless",
+            "VERIFY_PROFILE",
+            "delete_credential",
+            "idp_link",
+            "CONFIGURE_RECOVERY_AUTHN_CODES",
+            "update_user_locale"
+          ],
+          "lookup": "required-action"
+        }
+      ],
+      "known": true
+    },
+    {
+      "id": "set-user-attribute",
+      "label": "Set attribute",
+      "description": "Sets attributes on the user",
+      "resourceTypes": [
+        "USERS"
+      ],
+      "category": "user",
+      "params": [
+        {
+          "key": "*",
+          "label": "Attributes",
+          "type": "kv",
+          "required": true
+        }
+      ],
+      "known": true
+    },
+    {
+      "id": "remove-user-attribute",
+      "label": "Remove attribute",
+      "description": "Removes attributes from a user. Configure attributes to remove using the 'attribute' configuration key with the attribute names.",
+      "resourceTypes": [
+        "USERS"
+      ],
+      "category": "user",
+      "params": [
+        {
+          "key": "attribute",
+          "label": "Attributes",
+          "type": "list",
+          "required": true,
+          "placeholder": "onboarding",
+          "help": "One or more, comma separated. Several values are sent as a YAML list."
+        }
+      ],
+      "known": true
+    },
+    {
+      "id": "unlink-user",
+      "label": "Unlink identity provider",
+      "description": "Unlink a user from a configured Identity Provider or from all Identity Providers.",
+      "resourceTypes": [
+        "USERS"
+      ],
+      "category": "user",
+      "params": [
+        {
+          "key": "idp",
+          "label": "Identity provider aliases",
+          "type": "list",
+          "required": true,
+          "placeholder": "* (all)",
+          "help": "Comma separated, or * for every linked provider.",
+          "lookup": "idp"
+        }
+      ],
+      "known": true
+    },
+    {
+      "id": "invite-user",
+      "label": "Invite user",
+      "description": "Sends an invitation email with an action link to the user",
+      "resourceTypes": [
+        "USERS"
+      ],
+      "category": "user",
+      "tone": "notify",
+      "params": [
+        {
+          "key": "actions",
+          "label": "Required actions",
+          "type": "list",
+          "required": false,
+          "placeholder": "UPDATE_PASSWORD, VERIFY_EMAIL",
+          "help": "Defaults to UPDATE_PASSWORD and VERIFY_EMAIL.",
+          "options": [
+            "UPDATE_PROFILE",
+            "VERIFY_EMAIL",
+            "CONFIGURE_TOTP",
+            "UPDATE_PASSWORD",
+            "webauthn-register",
+            "webauthn-register-passwordless",
+            "VERIFY_PROFILE",
+            "delete_credential",
+            "idp_link",
+            "CONFIGURE_RECOVERY_AUTHN_CODES",
+            "update_user_locale"
+          ],
+          "lookup": "required-action"
+        },
+        {
+          "key": "client-id",
+          "label": "Client ID",
+          "type": "text",
+          "required": false,
+          "placeholder": "realm system client",
+          "lookup": "client"
+        },
+        {
+          "key": "redirect-uri",
+          "label": "Redirect URI",
+          "type": "text",
+          "required": false,
+          "placeholder": "https://app.example.com",
+          "help": "Requires client-id."
+        }
+      ],
+      "note": "Needs the realm frontendUrl attribute or a full --hostname URL, or Keycloak rejects the workflow with a 400.",
+      "known": true
+    },
+    {
+      "id": "disable-user",
+      "label": "Disable user",
+      "description": "Disables the user",
+      "resourceTypes": [
+        "USERS"
+      ],
+      "category": "user",
+      "tone": "danger",
+      "params": [],
+      "known": true
+    },
+    {
+      "id": "delete-user",
+      "label": "Delete user",
+      "description": "Deletes the user",
+      "resourceTypes": [
+        "USERS"
+      ],
+      "category": "user",
+      "tone": "danger",
+      "params": [
+        {
+          "key": "propagate-to-provider",
+          "label": "Delete from the user federation provider too",
+          "type": "boolean",
+          "required": false,
+          "help": "For federated users. Off deletes the local copy only."
+        }
+      ],
+      "known": true
+    },
+    {
+      "id": "disable-client",
+      "label": "Disable client",
+      "description": "Disables the client",
+      "resourceTypes": [
+        "CLIENTS"
+      ],
+      "category": "client",
+      "tone": "danger",
+      "params": [],
+      "known": true
+    },
+    {
+      "id": "delete-client",
+      "label": "Delete client",
+      "description": "Deletes the client",
+      "resourceTypes": [
+        "CLIENTS"
+      ],
+      "category": "client",
+      "tone": "danger",
+      "params": [],
+      "known": true
+    },
+    {
+      "id": "restart",
+      "label": "Restart",
+      "description": "Restarts the current workflow",
+      "resourceTypes": [
+        "CLIENTS",
+        "USERS"
+      ],
+      "category": "flow",
+      "tone": "flow",
+      "params": [
+        {
+          "key": "position",
+          "label": "Restart at step",
+          "type": "number",
+          "required": true,
+          "placeholder": "0",
+          "help": "0-based index into the step chain."
+        }
+      ],
+      "known": true
+    }
+  ],
+  "requiredActions": [
+    "UPDATE_PROFILE",
+    "VERIFY_EMAIL",
+    "CONFIGURE_TOTP",
+    "UPDATE_PASSWORD",
+    "webauthn-register",
+    "webauthn-register-passwordless",
+    "VERIFY_PROFILE",
+    "delete_credential",
+    "idp_link",
+    "CONFIGURE_RECOVERY_AUTHN_CODES",
+    "update_user_locale"
+  ]
+}

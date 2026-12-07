@@ -1036,6 +1036,40 @@
 
   /* Bare <hr>s (under "Add providers" and similar headings) fall back to the
      browser's 3D inset rule. Draw a plain one in the border color. */
+  /* Most pages put tabs in an unpadded section, and these styles inset the
+     tabs and framed tables from it. Some pages (Phase Two organization
+     details) put them in a padded section instead; there the padding already
+     insets them, so don't add a second inset. */
+  & .pf-v5-c-page__main-section:not(.pf-v5-u-p-0):not(.pf-m-no-padding):has(> .pf-v5-c-tabs) {
+    --p2-table-inset: 0px;
+  }
+  & .pf-v5-c-page__main-section:not(.pf-v5-u-p-0):not(.pf-m-no-padding):has(> .pf-v5-c-tabs) .pf-v5-c-toolbar {
+    --pf-v5-c-toolbar__content--PaddingLeft: 0px;
+    --pf-v5-c-toolbar__content--PaddingRight: 0px;
+  }
+  & .pf-v5-c-page__main-section:not(.pf-v5-u-p-0):not(.pf-m-no-padding) > .pf-v5-c-tabs:not(.pf-m-vertical) {
+    margin-inline: 0;
+    max-width: 100%;
+  }
+
+  /* Page banners ("Saving user events turned off") are a full-bleed bar in a
+     saturated color. Line them up with the content and tone them down to a
+     tinted, bordered note like the other alerts. */
+  & .pf-v5-c-page__main .pf-v5-c-banner {
+    /* !important to beat the pf-v5-u-mx-md utility Keycloak puts on it. */
+    margin-inline: var(--pf-v5-global--spacer--lg) !important;
+    border-radius: var(--p2-radius);
+    font-size: var(--p2-fs-sm);
+  }
+  & .pf-v5-c-page__main .pf-v5-c-banner.pf-m-gold {
+    --pf-v5-c-banner--BackgroundColor: color-mix(in srgb, #f0ab00 14%, var(--p2-surface));
+    --pf-v5-c-banner--Color: var(--p2-fg);
+    --pf-v5-c-banner--link--Color: var(--p2-link);
+    background-color: color-mix(in srgb, #f0ab00 14%, var(--p2-surface));
+    color: var(--p2-fg);
+    border: 1px solid color-mix(in srgb, #f0ab00 45%, transparent);
+  }
+
   & .pf-v5-c-page__main hr {
     border: 0;
     border-block-start: 1px solid var(--p2-border);
@@ -1146,7 +1180,9 @@
 }
 :root[data-p2-style="edge"] .pf-v5-c-tabs:not(.pf-m-vertical) {
   width: fit-content;
-  max-width: 100%;
+  /* Inside its side margins, or a scrollable strip (realm settings) runs
+     past the content edge and makes the page scroll sideways. */
+  max-width: calc(100% - 2 * var(--pf-v5-global--spacer--lg));
   margin: 4px var(--pf-v5-global--spacer--lg) 8px;
   padding: 3px;
   border: 1px solid var(--p2-border);

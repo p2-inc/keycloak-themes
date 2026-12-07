@@ -911,7 +911,8 @@ function Builder(props: WorkflowBuilderProps) {
                     item={{ kind: "event", id: e.id }}
                     tone="event"
                     label={e.label}
-                    title={`${e.description ?? ""} (${e.id})`}
+                    description={e.description}
+                    code={e.id}
                     onAdd={addItem}
                   />
                 ))}
@@ -921,7 +922,8 @@ function Builder(props: WorkflowBuilderProps) {
                     item={{ kind: "schedule" }}
                     tone="schedule"
                     label={t("wfbSchedule")}
-                    title={t("wfbScheduleDescription")}
+                    description={t("wfbScheduleDescription")}
+                    code="schedule"
                     onAdd={addItem}
                   />
                 )}
@@ -936,7 +938,8 @@ function Builder(props: WorkflowBuilderProps) {
                     item={{ kind: "condition", id: c.id }}
                     tone="condition"
                     label={c.label}
-                    title={`${c.description ?? ""} (${c.id})`}
+                    description={c.description}
+                    code={c.id}
                     onAdd={addItem}
                   />
                 ))}
@@ -955,8 +958,9 @@ function Builder(props: WorkflowBuilderProps) {
                       item={{ kind: "step", id: s.id }}
                       tone={s.tone ?? "step"}
                       label={s.label}
-                      title={off ? t("wfbCannotMixSteps") : `${s.description ?? ""} (${s.id})`}
-                      disabled={off}
+                      description={s.description}
+                      code={s.id}
+                      disabledReason={off ? t("wfbCannotMixSteps") : undefined}
                       onAdd={addItem}
                     />
                   ))}
@@ -1215,26 +1219,46 @@ function PaletteBtn(props: {
   item: PaletteItem;
   tone: string;
   label: string;
-  title: string;
-  disabled?: boolean;
+  description?: string;
+  /** The id as it appears in the YAML. */
+  code: string;
+  /** Set when the block cannot be added; shown in the tooltip instead of being silently inert. */
+  disabledReason?: string;
   onAdd: (i: PaletteItem) => void;
 }) {
+  const off = !!props.disabledReason;
   return (
-    <button
-      type="button"
-      className={`wfb-palette-item wfb-tone-${props.tone}`}
-      title={props.title}
-      data-testid={props.testId}
-      disabled={props.disabled}
-      draggable={!props.disabled}
-      onDragStart={(e) => {
-        e.dataTransfer.setData(DND_TYPE, JSON.stringify(props.item));
-        e.dataTransfer.effectAllowed = "move";
-      }}
-      onClick={() => props.onAdd(props.item)}
+    <Tooltip
+      position="right"
+      entryDelay={300}
+      content={
+        <div className="wfb-palette-tip">
+          <strong>{props.label}</strong>
+          {off ? (
+            <span>{props.disabledReason}</span>
+          ) : (
+            props.description && <span>{props.description}</span>
+          )}
+          <code>{props.code}</code>
+        </div>
+      }
     >
-      <span className="wfb-pi-label">{props.label}</span>
-    </button>
+      <button
+        type="button"
+        className={`wfb-palette-item wfb-tone-${props.tone}`}
+        data-testid={props.testId}
+        // aria-disabled rather than disabled, so the tooltip still explains why
+        aria-disabled={off || undefined}
+        draggable={!off}
+        onDragStart={(e) => {
+          e.dataTransfer.setData(DND_TYPE, JSON.stringify(props.item));
+          e.dataTransfer.effectAllowed = "move";
+        }}
+        onClick={() => !off && props.onAdd(props.item)}
+      >
+        <span className="wfb-pi-label">{props.label}</span>
+      </button>
+    </Tooltip>
   );
 }
 

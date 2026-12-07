@@ -993,12 +993,12 @@ body.wfb-resizing .wfb-yaml-resizer::after {
 
 /* ---------- palette ---------- */
 
-.wfb-palette-item:disabled {
+.wfb-palette-item[aria-disabled="true"] {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
-.wfb-palette-item:disabled:hover {
+.wfb-palette-item[aria-disabled="true"]:hover {
   border-color: var(--border);
   border-left-color: var(--wfb-accent, var(--border));
   background: var(--background);
@@ -1517,4 +1517,17 @@ body.wfb-resizing .wfb-yaml-resizer::after {
 
 .wfb-canvas:has(.wfb-inspector-toolbar) .wfb-minimap-panel .react-flow__minimap {
   display: none;
+}
+
+/* palette tooltips: name, what it does (or why it is unavailable), and its YAML id */
+.wfb-palette-tip {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+}
+
+.wfb-palette-tip code {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 11.5px;
+  opacity: 0.8;
 }

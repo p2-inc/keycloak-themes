@@ -1020,6 +1020,27 @@
   & .pf-v5-c-card > .kc-form-panel__body > .pf-v5-c-form {
     padding-block-end: 0;
   }
+  /* Clickable cards (User federation's "Add providers", and other pickers)
+     cover the card with the hidden radio's label, whose ::before paints a
+     white, square-cornered layer. Over a rounded, framed card that hid the
+     border toward the corners. Match the card's corners and let the card's
+     own background show. */
+  & .pf-v5-c-card.pf-m-clickable .pf-v5-c-card__selectable-actions :is(.pf-v5-c-radio__label, .pf-v5-c-check__label),
+  & .pf-v5-c-card.pf-m-clickable .pf-v5-c-card__selectable-actions :is(.pf-v5-c-radio__label, .pf-v5-c-check__label)::before {
+    border-radius: var(--p2-radius-lg);
+    background-color: transparent;
+  }
+  & .pf-v5-c-card.pf-m-clickable:hover {
+    border-color: var(--p2-border-strong);
+  }
+
+  /* Bare <hr>s (under "Add providers" and similar headings) fall back to the
+     browser's 3D inset rule. Draw a plain one in the border color. */
+  & .pf-v5-c-page__main hr {
+    border: 0;
+    border-block-start: 1px solid var(--p2-border);
+    margin-block-start: var(--pf-v5-global--spacer--sm);
+  }
   & .pf-v5-c-card__title,
   & .pf-v5-c-card__title-text {
     font-weight: 600;

@@ -709,6 +709,14 @@
     background-color: transparent;
   }
 
+  /* PatternFly insets list toolbars by 1rem, but the page title, tabs and
+     framed tables use the lg spacer, so the search box sat 8px left of
+     everything else. Use the same inset so the toolbar lines up. */
+  & .pf-v5-c-page__main .pf-v5-c-toolbar {
+    --pf-v5-c-toolbar__content--PaddingLeft: var(--pf-v5-global--spacer--lg);
+    --pf-v5-c-toolbar__content--PaddingRight: var(--pf-v5-global--spacer--lg);
+  }
+
   /* --- Tables ----------------------------------------------------------- */
 
   & .pf-v5-c-table {

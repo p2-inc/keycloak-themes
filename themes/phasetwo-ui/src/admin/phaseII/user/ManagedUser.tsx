@@ -6,13 +6,21 @@ import { AccessContext, useAccess } from "../../context/access/Access";
 import { withholdManageUsers } from "./managed-user";
 import "./managed-user.css";
 
-/** "Managed by Phase Two" label for the users list and the user header. */
-export const ManagedUserBadge = () => {
+/**
+ * "Managed by Phase Two" label for the users list and the user header. The
+ * list uses the compact size so the row keeps the height of the others.
+ */
+export const ManagedUserBadge = ({
+  isCompact = false,
+}: {
+  isCompact?: boolean;
+}) => {
   const { t } = useTranslation();
   return (
     <Tooltip content={t("phasetwoManagedUserTooltip")}>
       <Label
         color="blue"
+        isCompact={isCompact}
         icon={<LockIcon />}
         className="pf-v5-u-ml-sm"
         data-testid="phasetwo-managed-user-label"

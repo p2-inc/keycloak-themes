@@ -67,7 +67,7 @@ const UserDetailLink = (user: BruteUser) => {
         {user.username}
         <StatusRow user={user} />
       </Link>
-      {isPhaseTwoManagedUser(user) && <ManagedUserBadge />}
+      {isPhaseTwoManagedUser(user) && <ManagedUserBadge isCompact />}
       {user.attributes?.["is_temporary_admin"]?.[0] === "true" && (
         <Tooltip content={t("temporaryAdmin")}>
           <WarningTriangleIcon

@@ -88,6 +88,21 @@ test.describe("isPhaseTwoManagedUser", () => {
     expect(isPhaseTwoManagedUser({ email: " Admin@Do.Not.Edit " })).toBe(true);
   });
 
+  test("matches by email whatever the username", () => {
+    expect(
+      isPhaseTwoManagedUser({
+        username: "admin-k3x9q2",
+        email: "admin@do.not.edit",
+      } as { email: string }),
+    ).toBe(true);
+    expect(
+      isPhaseTwoManagedUser({
+        username: "admin-k3x9q2",
+        email: "someone@example.com",
+      } as { email: string }),
+    ).toBe(false);
+  });
+
   test("does not match other users", () => {
     expect(isPhaseTwoManagedUser({ email: "admin@example.com" })).toBe(false);
     expect(isPhaseTwoManagedUser({})).toBe(false);

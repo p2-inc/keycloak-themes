@@ -950,18 +950,39 @@
   & .pf-v5-c-input-group {
     border-radius: var(--p2-radius);
   }
-  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:last-child) .pf-v5-c-menu-toggle,
-  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:last-child) .pf-v5-c-form-control,
-  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:last-child) .pf-v5-c-text-input-group {
-    border-start-end-radius: 0;
-    border-end-end-radius: 0;
+  /* The menu toggle and input rules above set the whole border-radius (on the
+     element and on the ::before that draws the border) with longer
+     selectors, so the joined corners need !important to win. */
+  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:last-child) :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button),
+  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:last-child) :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button)::before,
+  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:last-child) :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button)::after {
+    border-start-end-radius: 0 !important;
+    border-end-end-radius: 0 !important;
   }
-  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:first-child) .pf-v5-c-menu-toggle,
-  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:first-child) .pf-v5-c-form-control,
-  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:first-child) .pf-v5-c-text-input-group,
-  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:first-child) .pf-v5-c-button {
-    border-start-start-radius: 0;
-    border-end-start-radius: 0;
+  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:first-child) :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button),
+  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:first-child) :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button)::before,
+  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:first-child) :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button)::after {
+    border-start-start-radius: 0 !important;
+    border-end-start-radius: 0 !important;
+  }
+  /* A control button joined to an input (the users list's "Add filter") gets
+     the input's border, also while disabled, and follows the group's
+     rounded end. */
+  & .pf-v5-c-input-group .pf-v5-c-button.pf-m-control {
+    --pf-v5-c-button--m-control--after--BorderTopColor: var(--p2-input-border);
+    --pf-v5-c-button--m-control--after--BorderRightColor: var(--p2-input-border);
+    --pf-v5-c-button--m-control--after--BorderBottomColor: var(--p2-input-border);
+    --pf-v5-c-button--m-control--after--BorderLeftColor: var(--p2-input-border);
+    --pf-v5-c-button--m-control--hover--after--BorderBottomColor: var(--p2-input-border);
+    --pf-v5-c-button--m-control--focus--after--BorderBottomColor: var(--p2-input-border);
+    --pf-v5-c-button--m-control--active--after--BorderBottomColor: var(--p2-input-border);
+    --pf-v5-c-button--m-control--hover--after--BorderBottomWidth: 1px;
+    --pf-v5-c-button--m-control--focus--after--BorderBottomWidth: 1px;
+    --pf-v5-c-button--m-control--active--after--BorderBottomWidth: 1px;
+    --pf-v5-c-button--disabled--after--BorderColor: var(--p2-input-border);
+  }
+  & .pf-v5-c-input-group .pf-v5-c-button.pf-m-control::after {
+    border-radius: inherit;
   }
 
   & .pf-v5-c-form__label {
@@ -1206,6 +1227,14 @@
 }
 :root[data-p2-style="edge"] .pf-v5-c-tabs:not(.pf-m-vertical) .pf-v5-c-tabs__scroll-button {
   border-radius: var(--p2-radius);
+  background-color: transparent;
+}
+
+/* A single tab (the users list) gets no segmented frame around it: the
+   frame only helps tell several tabs apart. */
+:root[data-p2-style="edge"] .pf-v5-c-tabs:not(.pf-m-vertical):not(:has(.pf-v5-c-tabs__item + .pf-v5-c-tabs__item)) {
+  padding: 0;
+  border-color: transparent;
   background-color: transparent;
 }
 

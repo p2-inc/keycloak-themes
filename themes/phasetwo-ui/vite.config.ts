@@ -6,6 +6,8 @@ import { keycloakify } from "keycloakify/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 
 const dirname =
@@ -13,7 +15,21 @@ const dirname =
     ? __dirname
     : path.dirname(fileURLToPath(import.meta.url));
 
+// Versions the admin console's message bundle URL (see src/admin/i18n/i18n.ts),
+// so the edge cache can't serve a pre-upgrade bundle after the translations change.
+const adminMessagesHash = (() => {
+  const dir = path.join(dirname, "src/admin/i18n");
+  const hash = createHash("sha256");
+  for (const name of readdirSync(dir).filter((n) => n.endsWith(".properties")).sort()) {
+    hash.update(name).update(readFileSync(path.join(dir, name)));
+  }
+  return hash.digest("hex").slice(0, 12);
+})();
+
 export default defineConfig({
+  define: {
+    __P2_ADMIN_MESSAGES_HASH__: JSON.stringify(adminMessagesHash),
+  },
   plugins: [
     react(),
     keycloakify({

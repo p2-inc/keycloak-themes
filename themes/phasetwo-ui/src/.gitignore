@@ -21,6 +21,7 @@
 # admin/assets/logo.svg
 # admin/dashboard/Dashboard.tsx
 # admin/groups/MembersModal.tsx
+# admin/i18n/i18n.ts
 # admin/identity-providers/IdentityProvidersSection.tsx
 # admin/realm-settings/GeneralTab.tsx
 # admin/realm-settings/RealmSettingsTabs.tsx
@@ -190,7 +191,6 @@
 /admin/groups/routes.ts
 /admin/groups/SubGroupsContext.tsx
 /admin/i18n/constants.ts
-/admin/i18n/i18n.ts
 /admin/i18n/messages_ca.properties
 /admin/i18n/messages_cs.properties
 /admin/i18n/messages_de.properties

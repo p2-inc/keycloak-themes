@@ -626,7 +626,9 @@
     color: var(--p2-fg);
   }
 
-  & .pf-v5-c-page__main-section h1,
+  /* PatternFly renders menu group titles (DropdownGroup, SelectGroup) as <h1>,
+     so they are excluded here or they'd get page-title size. */
+  & .pf-v5-c-page__main-section h1:not(.pf-v5-c-menu__group-title),
   & .pf-v5-c-page__main-section .pf-v5-c-title.pf-m-2xl,
   & .pf-v5-c-page__main-section .pf-v5-c-content h1 {
     font-size: var(--p2-title-size);
@@ -983,6 +985,64 @@
   }
   & .pf-v5-c-input-group .pf-v5-c-button.pf-m-control::after {
     border-radius: inherit;
+  }
+  /* The borders are drawn on ::before (inputs, toggles) and ::after (control
+     buttons), which keep their own radius; square their inner corners too, or
+     neighbors show rounded notches where they meet. */
+  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:last-child) .pf-v5-c-menu-toggle::before,
+  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:last-child) .pf-v5-c-form-control::before,
+  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:last-child) .pf-v5-c-button.pf-m-control::after {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:first-child) .pf-v5-c-menu-toggle::before,
+  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:first-child) .pf-v5-c-form-control::before,
+  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:first-child) .pf-v5-c-button.pf-m-control::after {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+  /* Control buttons (e.g. the Users page's "Add filter") sit next to inputs:
+     match the input box instead of PatternFly's underline, including when
+     disabled (PatternFly's dark theme draws only a bottom border then). */
+  & .pf-v5-c-button.pf-m-control {
+    --pf-v5-c-button--m-control--BackgroundColor: var(--p2-surface);
+    --pf-v5-c-button--m-control--hover--BackgroundColor: var(--p2-surface-2);
+    --pf-v5-c-button--m-control--focus--BackgroundColor: var(--p2-surface-2);
+    --pf-v5-c-button--m-control--active--BackgroundColor: var(--p2-surface-3);
+    --pf-v5-c-button--m-control--Color: var(--p2-fg);
+    --pf-v5-c-button--m-control--hover--Color: var(--p2-fg);
+    --pf-v5-c-button--m-control--focus--Color: var(--p2-fg);
+    --pf-v5-c-button--m-control--active--Color: var(--p2-fg);
+    --pf-v5-c-button--m-control--BorderRadius: var(--p2-radius);
+    --pf-v5-c-button--m-control--after--BorderTopColor: var(--p2-input-border);
+    --pf-v5-c-button--m-control--after--BorderRightColor: var(--p2-input-border);
+    --pf-v5-c-button--m-control--after--BorderBottomColor: var(--p2-input-border);
+    --pf-v5-c-button--m-control--after--BorderLeftColor: var(--p2-input-border);
+    --pf-v5-c-button--m-control--hover--after--BorderBottomColor: var(--p2-input-border);
+    --pf-v5-c-button--m-control--focus--after--BorderBottomColor: var(--p2-input-border);
+    --pf-v5-c-button--m-control--active--after--BorderBottomColor: var(--p2-input-border);
+    --pf-v5-c-button--m-control--hover--after--BorderBottomWidth: 1px;
+    --pf-v5-c-button--m-control--focus--after--BorderBottomWidth: 1px;
+    --pf-v5-c-button--m-control--active--after--BorderBottomWidth: 1px;
+    --pf-v5-c-button--m-control--disabled--BackgroundColor: var(--p2-surface);
+    --pf-v5-c-button--disabled--Color: var(--p2-fg-subtle);
+  }
+  & .pf-v5-c-button.pf-m-control::after {
+    border-radius: var(--p2-radius);
+  }
+  & .pf-v5-c-button.pf-m-control:disabled::after,
+  & .pf-v5-c-button.pf-m-control.pf-m-disabled::after,
+  & .pf-v5-c-button.pf-m-control.pf-m-aria-disabled::after {
+    border: 1px solid var(--p2-input-border);
+  }
+
+  /* Menu group titles ("Attributes" in the Users page's search field menu). */
+  & .pf-v5-c-menu__group-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--p2-fg-muted);
+    letter-spacing: 0;
+    line-height: 1.5;
   }
 
   & .pf-v5-c-form__label {

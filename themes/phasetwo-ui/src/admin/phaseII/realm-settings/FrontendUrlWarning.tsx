@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Alert, AlertVariant, FormGroup } from "@patternfly/react-core";
 import { convertAttributeNameToForm } from "../../util";
 import { checkFrontendUrl, currentHost } from "./frontend-url";
+import { hostedAdminGuardsEnabled } from "../hosted-guards-context";
 
 const FRONTEND_URL_FIELD = convertAttributeNameToForm(
   "attributes.frontendUrl",
@@ -11,9 +12,12 @@ const FRONTEND_URL_FIELD = convertAttributeNameToForm(
 /**
  * Warning shown under the Frontend URL field. Always explains what a valid
  * value is; turns into a danger alert when the entered host differs from the
- * host this console is served from.
+ * host this console is served from. Hosted clusters only.
  */
-export const FrontendUrlWarning = () => {
+export const FrontendUrlWarning = () =>
+  hostedAdminGuardsEnabled() ? <FrontendUrlWarningAlert /> : null;
+
+const FrontendUrlWarningAlert = () => {
   const { t } = useTranslation();
   const { control } = useFormContext();
   const value = useWatch({ control, name: FRONTEND_URL_FIELD });

@@ -3,11 +3,13 @@ import { useTranslation } from "react-i18next";
 import { ButtonVariant } from "@patternfly/react-core";
 import { useConfirmDialog } from "../../components/confirm-dialog/ConfirmDialog";
 import { currentHost, frontendUrlNeedsConfirmation } from "./frontend-url";
+import { hostedAdminGuardsEnabled } from "../hosted-guards-context";
 
 /**
  * Wraps a form submit handler so that changing the Frontend URL to a host
  * other than the console's own asks for confirmation first. Saving is never
  * blocked outright: a custom domain we can't see from here may be valid.
+ * Hosted clusters only: with the flag off, saving goes straight through.
  *
  * Returns the guarded submit handler and the dialog to render.
  */
@@ -39,6 +41,7 @@ export const useFrontendUrlSaveGuard = <T>(
 
   const guardedSubmit = async (values: T) => {
     if (
+      hostedAdminGuardsEnabled() &&
       frontendUrlNeedsConfirmation(
         getFrontendUrl(),
         savedFrontendUrl,

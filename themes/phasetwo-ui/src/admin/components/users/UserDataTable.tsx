@@ -55,7 +55,7 @@ import {
   buildUserLookupParams,
   type UserLookupFilter,
 } from "../../phaseII/user/user-lookup";
-import { isPhaseTwoManagedUser } from "../../phaseII/user/managed-user";
+import { isGuardedConsoleUser } from "../../phaseII/hosted-guards-context";
 import { ManagedUserBadge } from "../../phaseII/user/ManagedUser";
 
 const UserDetailLink = (user: BruteUser) => {
@@ -67,7 +67,7 @@ const UserDetailLink = (user: BruteUser) => {
         {user.username}
         <StatusRow user={user} />
       </Link>
-      {isPhaseTwoManagedUser(user) && <ManagedUserBadge isCompact />}
+      {isGuardedConsoleUser(user) && <ManagedUserBadge isCompact />}
       {user.attributes?.["is_temporary_admin"]?.[0] === "true" && (
         <Tooltip content={t("temporaryAdmin")}>
           <WarningTriangleIcon
@@ -303,7 +303,7 @@ export function UserDataTable() {
           },
         ]}
         isRowDisabled={(user: UserRepresentation) =>
-          !user.access?.manage || isPhaseTwoManagedUser(user)
+          !user.access?.manage || isGuardedConsoleUser(user)
         }
         columns={[
           {

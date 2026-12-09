@@ -78,11 +78,11 @@ import "./user-section.css";
 import { AdminEvents } from "../events/AdminEvents";
 import { UserOrgs } from "../phaseII/user/user-details-orgs";
 import {
-  isPhaseTwoManagedUser,
   ManagedReadOnlyContext,
   readOnlyUserAccess,
   readOnlyUserProfileMetadata,
 } from "../phaseII/user/managed-user";
+import { isGuardedConsoleUser } from "../phaseII/hosted-guards-context";
 import {
   ManagedUserAccess,
   ManagedUserBadge,
@@ -185,7 +185,7 @@ export default function EditUser() {
       const { userProfileMetadata, ...user } = userData;
       // Phase Two: the console user's profile fields render read-only.
       setUserProfileMetadata(
-        isPhaseTwoManagedUser(user)
+        isGuardedConsoleUser(user)
           ? readOnlyUserProfileMetadata(userProfileMetadata)
           : userProfileMetadata,
       );
@@ -200,7 +200,7 @@ export default function EditUser() {
       }
 
       // Phase Two: the console user is shown read-only.
-      if (isPhaseTwoManagedUser(user)) {
+      if (isGuardedConsoleUser(user)) {
         user.access = readOnlyUserAccess(user.access);
       }
 
@@ -339,7 +339,7 @@ export default function EditUser() {
     return <KeycloakSpinner />;
   }
 
-  const isManaged = isPhaseTwoManagedUser(user);
+  const isManaged = isGuardedConsoleUser(user);
 
   return (
     <>

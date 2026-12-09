@@ -7,6 +7,10 @@
 
 import { test, expect } from "@playwright/test";
 import {
+  isGuardedConsoleUserWith,
+  isHostedAdminGuardsOn,
+} from "../../src/admin/phaseII/hosted-guards";
+import {
   checkFrontendUrl,
   frontendUrlNeedsConfirmation,
 } from "../../src/admin/phaseII/realm-settings/frontend-url";
@@ -161,5 +165,51 @@ test.describe("isPhaseTwoManagedUser", () => {
     expect(access.hasSomeAccess("manage-users")).toBe(false);
     expect(access.hasSomeAccess("manage-users", "view-users")).toBe(true);
     expect(access.hasSomeAccess("manage-users", "manage-realm")).toBe(false);
+  });
+});
+
+test.describe("hosted admin guards flag", () => {
+  const consoleUser = { email: "admin@do.not.edit" };
+
+  test("is off unless the property is true", () => {
+    expect(isHostedAdminGuardsOn(undefined)).toBe(false);
+    expect(isHostedAdminGuardsOn({})).toBe(false);
+    expect(
+      isHostedAdminGuardsOn({ PHASETWO_HOSTED_ADMIN_GUARDS: "false" }),
+    ).toBe(false);
+    expect(isHostedAdminGuardsOn({ PHASETWO_HOSTED_ADMIN_GUARDS: "" })).toBe(
+      false,
+    );
+    expect(isHostedAdminGuardsOn({ PHASETWO_HOSTED_ADMIN_GUARDS: "yes" })).toBe(
+      false,
+    );
+    expect(
+      isHostedAdminGuardsOn({ PHASETWO_HOSTED_ADMIN_GUARDS: "true" }),
+    ).toBe(true);
+    expect(
+      isHostedAdminGuardsOn({ PHASETWO_HOSTED_ADMIN_GUARDS: " TRUE " }),
+    ).toBe(true);
+  });
+
+  test("guards the console user only when on", () => {
+    expect(isGuardedConsoleUserWith(undefined, consoleUser)).toBe(false);
+    expect(
+      isGuardedConsoleUserWith(
+        { PHASETWO_HOSTED_ADMIN_GUARDS: "false" },
+        consoleUser,
+      ),
+    ).toBe(false);
+    expect(
+      isGuardedConsoleUserWith(
+        { PHASETWO_HOSTED_ADMIN_GUARDS: "true" },
+        consoleUser,
+      ),
+    ).toBe(true);
+    expect(
+      isGuardedConsoleUserWith(
+        { PHASETWO_HOSTED_ADMIN_GUARDS: "true" },
+        { email: "someone@example.com" },
+      ),
+    ).toBe(false);
   });
 });

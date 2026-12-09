@@ -77,6 +77,20 @@ import { extractUserProfileErrorMessages } from "./utils/user-profile";
 import "./user-section.css";
 import { AdminEvents } from "../events/AdminEvents";
 import { UserOrgs } from "../phaseII/user/user-details-orgs";
+import {
+  ManagedReadOnlyContext,
+  readOnlyUserAccess,
+  readOnlyUserProfileMetadata,
+} from "../phaseII/user/managed-user";
+import { isGuardedConsoleUser } from "../phaseII/hosted-guards-context";
+import {
+  ManagedUserAccess,
+  ManagedUserBadge,
+  ManagedUserBanner,
+  ReadOnlyFieldset,
+  ReadOnlyList,
+} from "../phaseII/user/ManagedUser";
+import { RoleMapping } from "../components/role-mapping/RoleMapping";
 
 export default function EditUser() {
   const { adminClient } = useAdminClient();
@@ -169,7 +183,12 @@ export default function EditUser() {
       }
 
       const { userProfileMetadata, ...user } = userData;
-      setUserProfileMetadata(userProfileMetadata);
+      // Phase Two: the console user's profile fields render read-only.
+      setUserProfileMetadata(
+        isGuardedConsoleUser(user)
+          ? readOnlyUserProfileMetadata(userProfileMetadata)
+          : userProfileMetadata,
+      );
       user.unmanagedAttributes = unmanagedAttributes;
       user.attributes = filterManagedAttributes(
         user.attributes,
@@ -178,6 +197,11 @@ export default function EditUser() {
 
       if (upConfig.unmanagedAttributePolicy !== undefined) {
         setUnmanagedAttributesEnabled(true);
+      }
+
+      // Phase Two: the console user is shown read-only.
+      if (isGuardedConsoleUser(user)) {
+        user.access = readOnlyUserAccess(user.access);
       }
 
       setUser(user);
@@ -315,6 +339,8 @@ export default function EditUser() {
     return <KeycloakSpinner />;
   }
 
+  const isManaged = isGuardedConsoleUser(user);
+
   return (
     <>
       <ImpersonateConfirm />
@@ -324,8 +350,9 @@ export default function EditUser() {
         titleKey={user.username!}
         className="kc-username-view-header"
         divider={false}
-        badges={
-          lightweightUser
+        badges={[
+          ...(isManaged ? [{ text: <ManagedUserBadge /> }] : []),
+          ...(lightweightUser
             ? [
                 {
                   text: (
@@ -340,8 +367,8 @@ export default function EditUser() {
                   ),
                 },
               ]
-            : []
-        }
+            : []),
+        ]}
         dropdownItems={[
           <DropdownItem
             key="impersonate"
@@ -369,11 +396,14 @@ export default function EditUser() {
           }
         }}
         isEnabled={user.enabled}
+        isReadOnly={isManaged}
       />
+      {isManaged && <ManagedUserBanner />}
 
       <PageSection variant="light" className="pf-v5-u-p-0">
         <UserProfileProvider>
           <FormProvider {...form}>
+            <ManagedReadOnlyContext.Provider value={isManaged}>
             <RoutableTabs
               isBox
               mountOnEnter
@@ -385,6 +415,8 @@ export default function EditUser() {
                 {...settingsTab}
               >
                 <PageSection variant="light">
+                  <ManagedUserAccess readOnly={isManaged}>
+                  <ReadOnlyFieldset readOnly={isManaged}>
                   <UserForm
                     form={form}
                     realm={realm!}
@@ -394,6 +426,8 @@ export default function EditUser() {
                     refresh={refresh}
                     save={save}
                   />
+                  </ReadOnlyFieldset>
+                  </ManagedUserAccess>
                 </PageSection>
               </Tab>
               {isUnmanagedAttributesEnabled && (
@@ -402,7 +436,13 @@ export default function EditUser() {
                   title={<TabTitleText>{t("attributes")}</TabTitleText>}
                   {...attributesTab}
                 >
-                  <UserAttributes user={user} save={save} upConfig={upConfig} />
+                  <ReadOnlyFieldset readOnly={isManaged}>
+                    <UserAttributes
+                      user={user}
+                      save={save}
+                      upConfig={upConfig}
+                    />
+                  </ReadOnlyFieldset>
                 </Tab>
               )}
               <Tab
@@ -411,7 +451,11 @@ export default function EditUser() {
                 title={<TabTitleText>{t("credentials")}</TabTitleText>}
                 {...credentialsTab}
               >
-                <UserCredentials user={user} setUser={setUser} />
+                <ManagedUserAccess readOnly={isManaged}>
+                  <ReadOnlyFieldset readOnly={isManaged}>
+                    <UserCredentials user={user} setUser={setUser} />
+                  </ReadOnlyFieldset>
+                </ManagedUserAccess>
               </Tab>
               {showVerifiableCredentials && (
                 <Tab
@@ -430,7 +474,19 @@ export default function EditUser() {
                 title={<TabTitleText>{t("roleMapping")}</TabTitleText>}
                 {...roleMappingTab}
               >
-                <UserRoleMapping id={user.id!} name={user.username!} />
+                {isManaged ? (
+                  <ReadOnlyList readOnly>
+                    <RoleMapping
+                      id={user.id!}
+                      name={user.username!}
+                      type="users"
+                      isManager={false}
+                      save={async () => {}}
+                    />
+                  </ReadOnlyList>
+                ) : (
+                  <UserRoleMapping id={user.id!} name={user.username!} />
+                )}
               </Tab>
               {hasAccess("query-groups") && (
                 <Tab
@@ -438,7 +494,11 @@ export default function EditUser() {
                   title={<TabTitleText>{t("groups")}</TabTitleText>}
                   {...groupsTab}
                 >
-                  <UserGroups user={user} />
+                  <ManagedUserAccess readOnly={isManaged}>
+                    <ReadOnlyList readOnly={isManaged}>
+                      <UserGroups user={user} />
+                    </ReadOnlyList>
+                  </ManagedUserAccess>
                 </Tab>
               )}
               {showOrganizations && realmHasOrganizations && (
@@ -464,7 +524,9 @@ export default function EditUser() {
                 }
                 {...identityProviderLinksTab}
               >
-                <UserIdentityProviderLinks userId={user.id!} />
+                <ManagedUserAccess readOnly={isManaged}>
+                  <UserIdentityProviderLinks userId={user.id!} />
+                </ManagedUserAccess>
               </Tab>
               <Tab
                 data-testid="user-sessions-tab"
@@ -515,6 +577,7 @@ export default function EditUser() {
                 </Tab>
               )}
             </RoutableTabs>
+            </ManagedReadOnlyContext.Provider>
           </FormProvider>
         </UserProfileProvider>
       </PageSection>

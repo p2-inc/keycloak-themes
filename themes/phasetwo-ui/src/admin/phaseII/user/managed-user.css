@@ -1,0 +1,109 @@
+/*
+ * Phase Two console user: read-only look for upstream tabs.
+ *
+ * `ReadOnlyFieldset` disables the native controls; these rules give their
+ * PatternFly wrappers the look `isDisabled` gives them (form-control.css,
+ * text-input-group.css, menu-toggle.css), so nothing looks editable. The
+ * `fieldset...:disabled` prefix outranks the theme variants' input borders.
+ */
+.phasetwo-managed-readonly {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+fieldset.phasetwo-managed-readonly:disabled .pf-v5-c-form-control:has(:disabled) {
+  --pf-v5-c-form-control--BackgroundColor: var(--pf-v5-c-form-control--m-disabled--BackgroundColor);
+  --pf-v5-c-form-control--Color: var(--pf-v5-c-form-control--m-disabled--Color);
+  --pf-v5-c-form-control--m-placeholder--Color: var(--pf-v5-c-form-control--m-disabled--Color);
+  --pf-v5-c-form-control__toggle-icon--Color: var(--pf-v5-c-form-control--m-disabled__toggle-icon--Color);
+  --pf-v5-c-form-control--before--BorderStyle: none;
+  --pf-v5-c-form-control--after--BorderStyle: none;
+  cursor: not-allowed;
+}
+
+/* Typeahead selects (required user actions). The theme variants set the
+   toggle's variables with a long selector, so set the properties directly. */
+fieldset.phasetwo-managed-readonly:disabled .pf-v5-c-menu-toggle.pf-m-typeahead:has(input:disabled) {
+  background-color: var(--pf-v5-c-menu-toggle--disabled--BackgroundColor);
+  cursor: not-allowed;
+}
+
+fieldset.phasetwo-managed-readonly:disabled .pf-v5-c-menu-toggle.pf-m-typeahead:has(input:disabled) .pf-v5-c-menu-toggle__toggle-icon {
+  color: var(--pf-v5-c-menu-toggle--disabled--Color);
+}
+
+fieldset.phasetwo-managed-readonly:disabled .pf-v5-c-menu-toggle.pf-m-typeahead:has(input:disabled)::before,
+fieldset.phasetwo-managed-readonly:disabled .pf-v5-c-menu-toggle.pf-m-typeahead:has(input:disabled)::after {
+  border: none;
+}
+
+fieldset.phasetwo-managed-readonly:disabled .pf-v5-c-text-input-group:has(input:disabled) {
+  --pf-v5-c-text-input-group__text--before--BorderWidth: 0;
+  --pf-v5-c-text-input-group__text--after--BorderBottomWidth: 0;
+  --pf-v5-c-text-input-group--Color: var(--pf-v5-c-text-input-group--m-disabled--Color);
+  --pf-v5-c-text-input-group__icon--Color: var(--pf-v5-c-text-input-group--m-disabled--Color);
+  border-color: transparent;
+  background-color: transparent;
+}
+
+/* Upstream sets the credential label pencil's color with !important. */
+fieldset.phasetwo-managed-readonly:disabled .pf-v5-c-button.pf-m-link:disabled {
+  color: var(--pf-v5-c-button--disabled--Color) !important;
+  filter: none;
+}
+
+/* No clear button, and chips without their remove button. */
+fieldset.phasetwo-managed-readonly:disabled .pf-v5-c-text-input-group__utilities,
+fieldset.phasetwo-managed-readonly:disabled .pf-v5-c-chip__actions {
+  display: none;
+}
+
+/* Lists: no row selection and no add buttons in the empty state. */
+.phasetwo-managed-list .pf-v5-c-table__check {
+  display: none;
+}
+
+.phasetwo-managed-list .pf-v5-c-empty-state__footer > :not(.pf-v5-c-empty-state__actions) {
+  display: none;
+}
+
+/*
+ * Users list: the console user's row. KeycloakDataTable drops the actions
+ * cell of a row whose selection is disabled, so the theme's per-cell row
+ * border stopped short of the kebab column. An empty cell keeps the grid and
+ * the border full width. (`table` and the style prefix outrank the theme's
+ * `tbody tr::after` reset.)
+ */
+:root[data-p2-style]:not([data-p2-style="classic"]) table.pf-v5-c-table .pf-v5-c-table__tbody > .pf-v5-c-table__tr:has([data-testid="phasetwo-managed-user-label"]):not(:has(> .pf-v5-c-table__action))::after {
+  content: "";
+  display: table-cell;
+  position: static;
+  border-bottom: 1px solid var(--p2-border);
+}
+
+:root[data-p2-style]:not([data-p2-style="classic"]) table.pf-v5-c-table .pf-v5-c-table__tbody > .pf-v5-c-table__tr:has([data-testid="phasetwo-managed-user-label"]):last-child::after {
+  border-bottom: 0;
+}
+
+:root[data-p2-style]:not([data-p2-style="classic"]) table.pf-v5-c-table .pf-v5-c-table__tbody > .pf-v5-c-table__tr:has([data-testid="phasetwo-managed-user-label"]):hover::after {
+  background-color: var(--p2-surface-2);
+}
+
+/*
+ * Its disabled checkbox: the browser draws a disabled checkbox faint, so it
+ * read as smaller than the others. Draw it at the same size and position
+ * with a visible border and a disabled fill.
+ */
+.pf-v5-c-table__tr:has([data-testid="phasetwo-managed-user-label"]) .pf-v5-c-table__check input[type="checkbox"]:disabled {
+  appearance: none;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 1px solid var(--p2-fg-subtle, var(--pf-v5-global--BorderColor--200));
+  border-radius: 4px;
+  background-color: var(--p2-surface-3, var(--pf-v5-global--disabled-color--300));
+  cursor: not-allowed;
+}

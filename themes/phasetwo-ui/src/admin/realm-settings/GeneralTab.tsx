@@ -54,6 +54,8 @@ import {
   deleteRealmSsfQueuedEvents,
   useSsfTransmitterDisableConfirmDialog,
 } from "./ssf/SsfTransmitterDisableConfirmDialog";
+import { FrontendUrlWarning } from "../phaseII/realm-settings/FrontendUrlWarning";
+import { useFrontendUrlSaveGuard } from "../phaseII/realm-settings/useFrontendUrlSaveGuard";
 
 type RealmSettingsGeneralTabProps = {
   realm: UIRealmRepresentation;
@@ -126,6 +128,7 @@ function RealmSettingsGeneralTabForm({
     control,
     handleSubmit,
     setValue,
+    getValues,
     formState: { errors },
   } = form;
   const isFeatureEnabled = useIsFeatureEnabled();
@@ -197,8 +200,7 @@ function RealmSettingsGeneralTabForm({
 
   useEffect(setupForm, []);
 
-  const onSubmit = handleSubmit(
-    async ({ unmanagedAttributePolicy, ...data }) => {
+  const submitForm = async ({ unmanagedAttributePolicy, ...data }) => {
       const upConfig = { ...userProfileConfig };
 
       if (unmanagedAttributePolicy === UnmanagedAttributePolicy.Disabled) {
@@ -233,12 +235,20 @@ function RealmSettingsGeneralTabForm({
       }
 
       await save({ ...data, upConfig });
-    },
+  };
+
+  // Phase Two: confirm before saving a Frontend URL on another host.
+  const [guardedSubmit, FrontendUrlConfirm] = useFrontendUrlSaveGuard(
+    realm.attributes?.frontendUrl,
+    () => getValues(convertAttributeNameToForm("attributes.frontendUrl")),
+    submitForm,
   );
+  const onSubmit = handleSubmit(guardedSubmit);
 
   return (
     <PageSection variant="light">
       <FormProvider {...form}>
+        <FrontendUrlConfirm />
         <FormAccess
           isHorizontal
           role="manage-realm"
@@ -282,6 +292,7 @@ function RealmSettingsGeneralTabForm({
             label={t("frontendUrl")}
             labelIcon={t("frontendUrlHelp")}
           />
+          <FrontendUrlWarning />
           <SelectControl
             name="sslRequired"
             label={t("requireSsl")}

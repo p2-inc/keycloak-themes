@@ -1,0 +1,112 @@
+/**
+ * Unit tests for the Frontend URL check and the Phase Two console user match.
+ * Pure functions — no browser and no Keycloak needed.
+ *
+ * Run with: pnpm test:e2e --project unit
+ */
+
+import { test, expect } from "@playwright/test";
+import {
+  checkFrontendUrl,
+  frontendUrlNeedsConfirmation,
+} from "../../src/admin/phaseII/realm-settings/frontend-url";
+import {
+  isPhaseTwoManagedUser,
+  readOnlyUserAccess,
+} from "../../src/admin/phaseII/user/managed-user";
+
+const HOST = "auth.example.com";
+
+test.describe("checkFrontendUrl", () => {
+  test("treats an empty value as the default hostname", () => {
+    expect(checkFrontendUrl("", HOST)).toEqual({ status: "empty" });
+    expect(checkFrontendUrl("   ", HOST)).toEqual({ status: "empty" });
+    expect(checkFrontendUrl(undefined, HOST)).toEqual({ status: "empty" });
+  });
+
+  test("matches the console host, ignoring case, path and default port", () => {
+    expect(checkFrontendUrl("https://Auth.Example.com/auth", HOST)).toEqual({
+      status: "same",
+      host: HOST,
+    });
+    expect(checkFrontendUrl("https://auth.example.com:443", HOST).status).toBe(
+      "same",
+    );
+  });
+
+  test("flags a different host or port", () => {
+    expect(checkFrontendUrl("https://login.example.org", HOST)).toEqual({
+      status: "different",
+      host: "login.example.org",
+    });
+    expect(checkFrontendUrl("https://auth.example.com:8443", HOST).status).toBe(
+      "different",
+    );
+  });
+
+  test("flags values that are not http(s) URLs", () => {
+    expect(checkFrontendUrl("auth.example.com", HOST).status).toBe("invalid");
+    expect(checkFrontendUrl("ftp://auth.example.com", HOST).status).toBe(
+      "invalid",
+    );
+  });
+});
+
+test.describe("frontendUrlNeedsConfirmation", () => {
+  test("does not ask when the value is unchanged", () => {
+    expect(
+      frontendUrlNeedsConfirmation(
+        "https://login.example.org",
+        "https://login.example.org",
+        HOST,
+      ),
+    ).toBe(false);
+  });
+
+  test("does not ask when cleared or set to the console host", () => {
+    expect(
+      frontendUrlNeedsConfirmation("", "https://login.example.org", HOST),
+    ).toBe(false);
+    expect(
+      frontendUrlNeedsConfirmation("https://auth.example.com", undefined, HOST),
+    ).toBe(false);
+  });
+
+  test("asks when changed to another host or an invalid value", () => {
+    expect(
+      frontendUrlNeedsConfirmation("https://login.example.org", "", HOST),
+    ).toBe(true);
+    expect(frontendUrlNeedsConfirmation("not a url", "", HOST)).toBe(true);
+  });
+});
+
+test.describe("isPhaseTwoManagedUser", () => {
+  test("matches the console user by email, whatever the username", () => {
+    expect(isPhaseTwoManagedUser({ email: "admin@do.not.edit" })).toBe(true);
+    expect(isPhaseTwoManagedUser({ email: " Admin@Do.Not.Edit " })).toBe(true);
+  });
+
+  test("does not match other users", () => {
+    expect(isPhaseTwoManagedUser({ email: "admin@example.com" })).toBe(false);
+    expect(isPhaseTwoManagedUser({})).toBe(false);
+    expect(isPhaseTwoManagedUser(undefined)).toBe(false);
+  });
+
+  test("read-only access keeps view and drops every write", () => {
+    expect(
+      readOnlyUserAccess({
+        view: true,
+        manage: true,
+        manageGroupMembership: true,
+        mapRoles: true,
+        impersonate: true,
+      }),
+    ).toEqual({
+      view: true,
+      manage: false,
+      manageGroupMembership: false,
+      mapRoles: false,
+      impersonate: true,
+    });
+  });
+});

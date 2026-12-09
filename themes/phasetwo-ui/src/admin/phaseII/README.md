@@ -74,6 +74,14 @@ When a new Keycloak version is released, the Phase II customizations need to be 
   - `PageHeader.tsx` mounts `<QuickFind />` as the first masthead toolbar item.
   - Pages and settings are a static list in `static-index.ts` (with search keywords); add new nav items or tabs there, with their message key in `LABEL_KEYS`. Fields inside tabs (realm settings, Authentication > Policies, Styles) are in `fields.ts`; picking one opens the tab and highlights the field by its rendered label, so when Keycloak adds or renames a field, update that list. Phase Two extensions and docs pages are in `docs.ts`. Labels use Keycloak's own message keys where one exists; quick find's own strings are the `quickFind*` keys in `i18n/messages_*_override.properties`.
   - Realm data is preloaded in the background once the console is idle after a realm loads (`realm-index.ts`), up to 500 rows per collection; larger collections are also searched on the server. Requests use the admin's own token and are only made for collections whose nav page the admin can see; the cache is keyed by admin, realm and that access set.
+- Frontend URL guard (`phaseII/realm-settings/frontend-url.ts`, `FrontendUrlWarning.tsx`, `useFrontendUrlSaveGuard.ts`)
+  - Realm settings > General explains under the Frontend URL field that it must use a hostname that routes to this Keycloak, and shows a danger alert when the entered host differs from the host the console is served from. Saving a changed value on another host asks for confirmation; it is never blocked, since custom domains can't be checked from the browser.
+  - `realm-settings/GeneralTab.tsx` renders `<FrontendUrlWarning />` after the Frontend URL field and wraps its submit handler with `useFrontendUrlSaveGuard`.
+- Phase Two console user (`phaseII/user/managed-user.ts`, `ManagedUser.tsx`)
+  - The user with email `admin@do.not.edit` is the one the Phase Two dashboard signs in as to open this console. It is matched by email, not username.
+  - `components/users/UserDataTable.tsx` shows a "Managed by Phase Two" label and disables its row (no select or delete).
+  - `user/EditUser.tsx` shows the label and a banner, disables the enabled switch, drops write access from `user.access` (delete, groups, role mapping), renders `RoleMapping` with `isManager={false}`, provides `ManagedReadOnlyContext`, and wraps the details, attributes, credentials, groups and identity provider links tabs in `ReadOnlyFieldset`.
+  - `components/form/FormAccess.tsx` renders disabled when `ManagedReadOnlyContext` is true.
 - Help URLs
   - In the `/js/apps/admin-ui/src/help-urls.ts` file import `PhaseTwoHelpUrls` and spread it into the object
 - In the `/js/apps/admin-ui/src/identity-providers/IdentityProviderSection.tsx` file, update the `OrganizationLink` function to use the function to create a Phase Two Org link.

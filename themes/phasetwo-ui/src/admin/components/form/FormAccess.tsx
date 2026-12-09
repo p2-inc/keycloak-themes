@@ -10,6 +10,7 @@
 // @ts-nocheck
 
 import { ExtendedAccessType } from "../../phaseII/access/access";
+import { useManagedReadOnly } from "../../phaseII/user/managed-user";
 import {
   ActionGroup,
   ClipboardCopy,
@@ -73,6 +74,7 @@ export const FormAccess = ({
   ...rest
 }: PropsWithChildren<FormAccessProps>) => {
   const { hasAccess } = useAccess();
+  const managedReadOnly = useManagedReadOnly();
 
   const recursiveCloneChildren = (
     children: ReactNode,
@@ -131,7 +133,10 @@ export const FormAccess = ({
     });
   };
 
-  const isDisabled = isReadOnly || (!hasAccess(role) && !fineGrainedAccess);
+  const isDisabled =
+    isReadOnly ||
+    managedReadOnly ||
+    (!hasAccess(role) && !fineGrainedAccess);
 
   return (
     <>

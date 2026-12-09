@@ -32,6 +32,57 @@ export const readOnlyUserAccess = (access: UserAccess): UserAccess => ({
   mapRoles: false,
 });
 
+type ProfileMetadata<A> = { attributes?: A[] } | undefined;
+
+/**
+ * User profile metadata with every attribute marked read-only. This is what
+ * the server sends when the admin can't edit the user, so the upstream
+ * `UserProfileFields` render each field disabled (`isDisabled`).
+ */
+export const readOnlyUserProfileMetadata = <
+  A extends { readOnly?: boolean },
+  M extends ProfileMetadata<A>,
+>(
+  metadata: M,
+): M =>
+  metadata?.attributes
+    ? {
+        ...metadata,
+        attributes: metadata.attributes.map((attribute) => ({
+          ...attribute,
+          readOnly: true,
+        })),
+      }
+    : metadata;
+
+/** Realm roles the managed user's tabs act as if the admin lacks. */
+export const MANAGED_USER_WITHHELD_ROLES = ["manage-users"] as const;
+
+type Access<T> = {
+  hasAccess: (...types: T[]) => boolean;
+  hasSomeAccess: (...types: T[]) => boolean;
+};
+
+/**
+ * Wraps the admin's access checks so `manage-users` reads as missing. Upstream
+ * tabs then render their own read-only state (no unlink, no available
+ * identity providers, no group browsing), the same as for an admin with
+ * view-users only.
+ */
+export const withholdManageUsers = <T>(access: Access<T>): Access<T> => {
+  const withheld = (type: unknown) =>
+    (MANAGED_USER_WITHHELD_ROLES as readonly unknown[]).includes(type);
+  return {
+    ...access,
+    hasAccess: (...types: T[]) =>
+      !types.some(withheld) && access.hasAccess(...types),
+    hasSomeAccess: (...types: T[]) => {
+      const rest = types.filter((type) => !withheld(type));
+      return rest.length > 0 && access.hasSomeAccess(...rest);
+    },
+  };
+};
+
 /**
  * When true, every `FormAccess` below the provider renders disabled.
  */

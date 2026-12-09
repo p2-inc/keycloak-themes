@@ -1,0 +1,70 @@
+/*
+ * Phase Two console user: read-only look for upstream tabs.
+ *
+ * `ReadOnlyFieldset` disables the native controls; these rules give their
+ * PatternFly wrappers the look `isDisabled` gives them (form-control.css,
+ * text-input-group.css, menu-toggle.css), so nothing looks editable. The
+ * `fieldset...:disabled` prefix outranks the theme variants' input borders.
+ */
+.phasetwo-managed-readonly {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+fieldset.phasetwo-managed-readonly:disabled .pf-v5-c-form-control:has(:disabled) {
+  --pf-v5-c-form-control--BackgroundColor: var(--pf-v5-c-form-control--m-disabled--BackgroundColor);
+  --pf-v5-c-form-control--Color: var(--pf-v5-c-form-control--m-disabled--Color);
+  --pf-v5-c-form-control--m-placeholder--Color: var(--pf-v5-c-form-control--m-disabled--Color);
+  --pf-v5-c-form-control__toggle-icon--Color: var(--pf-v5-c-form-control--m-disabled__toggle-icon--Color);
+  --pf-v5-c-form-control--before--BorderStyle: none;
+  --pf-v5-c-form-control--after--BorderStyle: none;
+  cursor: not-allowed;
+}
+
+/* Typeahead selects (required user actions). The theme variants set the
+   toggle's variables with a long selector, so set the properties directly. */
+fieldset.phasetwo-managed-readonly:disabled .pf-v5-c-menu-toggle.pf-m-typeahead:has(input:disabled) {
+  background-color: var(--pf-v5-c-menu-toggle--disabled--BackgroundColor);
+  cursor: not-allowed;
+}
+
+fieldset.phasetwo-managed-readonly:disabled .pf-v5-c-menu-toggle.pf-m-typeahead:has(input:disabled) .pf-v5-c-menu-toggle__toggle-icon {
+  color: var(--pf-v5-c-menu-toggle--disabled--Color);
+}
+
+fieldset.phasetwo-managed-readonly:disabled .pf-v5-c-menu-toggle.pf-m-typeahead:has(input:disabled)::before,
+fieldset.phasetwo-managed-readonly:disabled .pf-v5-c-menu-toggle.pf-m-typeahead:has(input:disabled)::after {
+  border: none;
+}
+
+fieldset.phasetwo-managed-readonly:disabled .pf-v5-c-text-input-group:has(input:disabled) {
+  --pf-v5-c-text-input-group__text--before--BorderWidth: 0;
+  --pf-v5-c-text-input-group__text--after--BorderBottomWidth: 0;
+  --pf-v5-c-text-input-group--Color: var(--pf-v5-c-text-input-group--m-disabled--Color);
+  --pf-v5-c-text-input-group__icon--Color: var(--pf-v5-c-text-input-group--m-disabled--Color);
+  border-color: transparent;
+  background-color: transparent;
+}
+
+/* Upstream sets the credential label pencil's color with !important. */
+fieldset.phasetwo-managed-readonly:disabled .pf-v5-c-button.pf-m-link:disabled {
+  color: var(--pf-v5-c-button--disabled--Color) !important;
+  filter: none;
+}
+
+/* No clear button, and chips without their remove button. */
+fieldset.phasetwo-managed-readonly:disabled .pf-v5-c-text-input-group__utilities,
+fieldset.phasetwo-managed-readonly:disabled .pf-v5-c-chip__actions {
+  display: none;
+}
+
+/* Lists: no row selection and no add buttons in the empty state. */
+.phasetwo-managed-list .pf-v5-c-table__check {
+  display: none;
+}
+
+.phasetwo-managed-list .pf-v5-c-empty-state__footer > :not(.pf-v5-c-empty-state__actions) {
+  display: none;
+}

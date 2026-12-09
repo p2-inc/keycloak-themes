@@ -2,6 +2,9 @@ import type { PropsWithChildren } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, AlertVariant, Label, Tooltip } from "@patternfly/react-core";
 import { LockIcon } from "@patternfly/react-icons";
+import { AccessContext, useAccess } from "../../context/access/Access";
+import { withholdManageUsers } from "./managed-user";
+import "./managed-user.css";
 
 /** "Managed by Phase Two" label for the users list and the user header. */
 export const ManagedUserBadge = () => {
@@ -38,7 +41,11 @@ export const ManagedUserBanner = () => {
 
 /**
  * Disables every native control inside (inputs, buttons, switches) without
- * changing the layout. Used around upstream tabs that have no read-only mode.
+ * changing the layout, and gives PatternFly's wrappers (text inputs, typeahead
+ * selects) their disabled look, which they otherwise only get from
+ * `isDisabled`. Used around upstream tabs that have no read-only mode. Row
+ * dragging (credential order) is cancelled too, since `disabled` doesn't stop
+ * it.
  */
 export const ReadOnlyFieldset = ({
   readOnly,
@@ -47,7 +54,8 @@ export const ReadOnlyFieldset = ({
   readOnly ? (
     <fieldset
       disabled
-      style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}
+      className="phasetwo-managed-readonly"
+      onDragStartCapture={(event) => event.preventDefault()}
       data-testid="phasetwo-managed-user-readonly"
     >
       {children}
@@ -55,3 +63,40 @@ export const ReadOnlyFieldset = ({
   ) : (
     <>{children}</>
   );
+
+/**
+ * Read-only lists (role mapping, groups): hides the row selection column and
+ * the empty state's add buttons, and keeps search, filters and paging usable.
+ */
+export const ReadOnlyList = ({
+  readOnly,
+  children,
+}: PropsWithChildren<{ readOnly: boolean }>) =>
+  readOnly ? (
+    <div
+      className="phasetwo-managed-list"
+      data-testid="phasetwo-managed-user-readonly-list"
+    >
+      {children}
+    </div>
+  ) : (
+    <>{children}</>
+  );
+
+/**
+ * Re-provides the admin's access without `manage-users`, so the upstream tabs
+ * below render the read-only state they show to a view-only admin.
+ */
+export const ManagedUserAccess = ({
+  readOnly,
+  children,
+}: PropsWithChildren<{ readOnly: boolean }>) => {
+  const access = useAccess();
+  return readOnly ? (
+    <AccessContext.Provider value={withholdManageUsers(access)}>
+      {children}
+    </AccessContext.Provider>
+  ) : (
+    <>{children}</>
+  );
+};

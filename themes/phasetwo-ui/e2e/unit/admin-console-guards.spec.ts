@@ -13,6 +13,8 @@ import {
 import {
   isPhaseTwoManagedUser,
   readOnlyUserAccess,
+  readOnlyUserProfileMetadata,
+  withholdManageUsers,
 } from "../../src/admin/phaseII/user/managed-user";
 
 const HOST = "auth.example.com";
@@ -108,5 +110,41 @@ test.describe("isPhaseTwoManagedUser", () => {
       mapRoles: false,
       impersonate: true,
     });
+  });
+
+  test("read-only profile metadata marks every attribute read-only", () => {
+    const metadata = {
+      groups: [],
+      attributes: [
+        { name: "email", readOnly: false },
+        { name: "username", readOnly: true },
+        { name: "firstName" },
+      ],
+    };
+    expect(readOnlyUserProfileMetadata(metadata)).toEqual({
+      groups: [],
+      attributes: [
+        { name: "email", readOnly: true },
+        { name: "username", readOnly: true },
+        { name: "firstName", readOnly: true },
+      ],
+    });
+    expect(metadata.attributes[0].readOnly).toBe(false);
+    expect(readOnlyUserProfileMetadata(undefined)).toBeUndefined();
+  });
+
+  test("withholding manage-users keeps every other role", () => {
+    const roles = ["manage-users", "view-users", "query-groups"];
+    const access = withholdManageUsers({
+      hasAccess: (...types: string[]) => types.every((t) => roles.includes(t)),
+      hasSomeAccess: (...types: string[]) =>
+        types.some((t) => roles.includes(t)),
+    });
+    expect(access.hasAccess("view-users")).toBe(true);
+    expect(access.hasAccess("manage-users")).toBe(false);
+    expect(access.hasAccess("view-users", "manage-users")).toBe(false);
+    expect(access.hasSomeAccess("manage-users")).toBe(false);
+    expect(access.hasSomeAccess("manage-users", "view-users")).toBe(true);
+    expect(access.hasSomeAccess("manage-users", "manage-realm")).toBe(false);
   });
 });

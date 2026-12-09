@@ -81,11 +81,14 @@ import {
   isPhaseTwoManagedUser,
   ManagedReadOnlyContext,
   readOnlyUserAccess,
+  readOnlyUserProfileMetadata,
 } from "../phaseII/user/managed-user";
 import {
+  ManagedUserAccess,
   ManagedUserBadge,
   ManagedUserBanner,
   ReadOnlyFieldset,
+  ReadOnlyList,
 } from "../phaseII/user/ManagedUser";
 import { RoleMapping } from "../components/role-mapping/RoleMapping";
 
@@ -180,7 +183,12 @@ export default function EditUser() {
       }
 
       const { userProfileMetadata, ...user } = userData;
-      setUserProfileMetadata(userProfileMetadata);
+      // Phase Two: the console user's profile fields render read-only.
+      setUserProfileMetadata(
+        isPhaseTwoManagedUser(user)
+          ? readOnlyUserProfileMetadata(userProfileMetadata)
+          : userProfileMetadata,
+      );
       user.unmanagedAttributes = unmanagedAttributes;
       user.attributes = filterManagedAttributes(
         user.attributes,
@@ -407,6 +415,7 @@ export default function EditUser() {
                 {...settingsTab}
               >
                 <PageSection variant="light">
+                  <ManagedUserAccess readOnly={isManaged}>
                   <ReadOnlyFieldset readOnly={isManaged}>
                   <UserForm
                     form={form}
@@ -418,6 +427,7 @@ export default function EditUser() {
                     save={save}
                   />
                   </ReadOnlyFieldset>
+                  </ManagedUserAccess>
                 </PageSection>
               </Tab>
               {isUnmanagedAttributesEnabled && (
@@ -441,9 +451,11 @@ export default function EditUser() {
                 title={<TabTitleText>{t("credentials")}</TabTitleText>}
                 {...credentialsTab}
               >
-                <ReadOnlyFieldset readOnly={isManaged}>
-                  <UserCredentials user={user} setUser={setUser} />
-                </ReadOnlyFieldset>
+                <ManagedUserAccess readOnly={isManaged}>
+                  <ReadOnlyFieldset readOnly={isManaged}>
+                    <UserCredentials user={user} setUser={setUser} />
+                  </ReadOnlyFieldset>
+                </ManagedUserAccess>
               </Tab>
               {showVerifiableCredentials && (
                 <Tab
@@ -463,13 +475,15 @@ export default function EditUser() {
                 {...roleMappingTab}
               >
                 {isManaged ? (
-                  <RoleMapping
-                    id={user.id!}
-                    name={user.username!}
-                    type="users"
-                    isManager={false}
-                    save={async () => {}}
-                  />
+                  <ReadOnlyList readOnly>
+                    <RoleMapping
+                      id={user.id!}
+                      name={user.username!}
+                      type="users"
+                      isManager={false}
+                      save={async () => {}}
+                    />
+                  </ReadOnlyList>
                 ) : (
                   <UserRoleMapping id={user.id!} name={user.username!} />
                 )}
@@ -480,9 +494,11 @@ export default function EditUser() {
                   title={<TabTitleText>{t("groups")}</TabTitleText>}
                   {...groupsTab}
                 >
-                  <ReadOnlyFieldset readOnly={isManaged}>
-                    <UserGroups user={user} />
-                  </ReadOnlyFieldset>
+                  <ManagedUserAccess readOnly={isManaged}>
+                    <ReadOnlyList readOnly={isManaged}>
+                      <UserGroups user={user} />
+                    </ReadOnlyList>
+                  </ManagedUserAccess>
                 </Tab>
               )}
               {showOrganizations && realmHasOrganizations && (
@@ -508,9 +524,9 @@ export default function EditUser() {
                 }
                 {...identityProviderLinksTab}
               >
-                <ReadOnlyFieldset readOnly={isManaged}>
+                <ManagedUserAccess readOnly={isManaged}>
                   <UserIdentityProviderLinks userId={user.id!} />
-                </ReadOnlyFieldset>
+                </ManagedUserAccess>
               </Tab>
               <Tab
                 data-testid="user-sessions-tab"

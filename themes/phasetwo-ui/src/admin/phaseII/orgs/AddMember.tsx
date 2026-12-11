@@ -24,7 +24,11 @@ import { toAddUser } from "../../user/routes/AddUser";
 import useOrgFetcher from "./useOrgFetcher";
 import { useAdminClient } from "../../admin-client";
 import { UserLookup, UserLookupChips } from "../user/UserLookup";
-import { buildUserLookupParams, type UserLookupFilter } from "../user/user-lookup";
+import {
+  buildUserLookupRequests,
+  findInAllLookups,
+  type UserLookupFilter,
+} from "../user/user-lookup";
 
 type MemberModalProps = {
   orgId: string;
@@ -67,16 +71,17 @@ export const AddMember = ({ orgId, onClose, refresh }: MemberModalProps) => {
     first?: number,
     max?: number,
   ): Promise<UserRepresentation[]> => {
-    const lookupParams = buildUserLookupParams(filters);
-    if (!lookupParams) return [];
+    const requests = buildUserLookupRequests(filters);
+    if (!requests) return [];
 
     try {
-      const users = await adminClient.users.find({
-        first: first!,
-        max: max!,
-        briefRepresentation: true,
-        ...lookupParams,
-      });
+      const users = await findInAllLookups(
+        requests,
+        (params) =>
+          adminClient.users.find({ briefRepresentation: true, ...params }),
+        first,
+        max,
+      );
       // An exact lookup returns a handful of users, so check each one's
       // membership rather than paging through every member of the org.
       const memberships = await Promise.all(

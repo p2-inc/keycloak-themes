@@ -25,6 +25,7 @@ import {
   LOOKUP_ADAM,
   LOOKUP_ATTRIBUTE,
   LOOKUP_GROUP,
+  LOOKUP_NO_EMAIL,
 } from "../helpers/user-lookup-fixtures";
 
 const KC_BASE = process.env.KC_BASE_URL ?? "http://localhost:8080/auth";
@@ -68,10 +69,21 @@ test.describe("Users page", () => {
     await expect(page.getByRole("link", { name: LOOKUP_ADAM.username })).toHaveCount(0);
   });
 
-  test("a value with @ is looked up as an email", async ({ page }) => {
+  test("a value with @ is looked up as username or email", async ({ page }) => {
     await lookUp(page, LOOKUP_ADAM.email);
-    await expect(page.getByTestId("user-lookup-chips")).toContainText("Email");
+    await expect(page.getByTestId("user-lookup-chips")).toContainText(
+      "Username or email",
+    );
     await expect(page.getByRole("link", { name: LOOKUP_ADAM.username })).toBeVisible();
+  });
+
+  test("a value with @ finds a user whose username is that value and who has no email", async ({
+    page,
+  }) => {
+    await lookUp(page, LOOKUP_NO_EMAIL.username);
+    await expect(
+      page.getByRole("link", { name: LOOKUP_NO_EMAIL.username }),
+    ).toBeVisible();
   });
 
   test("attribute filters combine with username filters", async ({ page }) => {

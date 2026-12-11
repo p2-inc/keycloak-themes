@@ -29,6 +29,17 @@ export const LOOKUP_ADAM = {
   attributes: { legacyId: ["LG 10402"] },
 };
 
+/**
+ * A username that is an email address, with no email set: what a realm that
+ * uses the email as the username ends up with when an account is created
+ * without one (an admin-created user, or a registration that never finished).
+ */
+export const LOOKUP_NO_EMAIL = {
+  username: "noemail.lookup@example.test",
+  firstName: "Noemail",
+  lastName: "Lookup",
+};
+
 export const LOOKUP_GROUP = "lookup-group";
 
 export async function ensureLookupFixtures(token: string) {
@@ -39,6 +50,7 @@ export async function ensureLookupFixtures(token: string) {
   );
   const adaId = await ensureUser(token, LOOKUP_ADA);
   const adamId = await ensureUser(token, LOOKUP_ADAM);
+  await ensureUser(token, LOOKUP_NO_EMAIL);
   const groupId = await ensureGroup(token, LOOKUP_GROUP);
   return { adaId, adamId, groupId };
 }

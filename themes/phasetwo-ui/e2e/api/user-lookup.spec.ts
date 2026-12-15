@@ -16,10 +16,13 @@ import {
   ensureLookupFixtures,
   LOOKUP_ADA,
   LOOKUP_ADAM,
+  LOOKUP_NO_EMAIL,
 } from "../helpers/user-lookup-fixtures";
 import {
-  buildUserLookupParams,
+  buildUserLookupRequests,
   buildUserPickerSearches,
+  findInAllLookups,
+  USERNAME_OR_EMAIL,
   type UserLookupFilter,
 } from "../../src/admin/phaseII/user/user-lookup";
 
@@ -32,7 +35,16 @@ test.beforeAll(async () => {
 });
 
 const lookup = async (filters: UserLookupFilter[]) => {
-  const users = await searchUsers(token, buildUserLookupParams(filters)!);
+  const users = await findInAllLookups(
+    buildUserLookupRequests(filters)!,
+    (params) =>
+      searchUsers(
+        token,
+        Object.fromEntries(
+          Object.entries(params).map(([k, v]) => [k, String(v)]),
+        ),
+      ),
+  );
   return users.map((u) => u.username).sort();
 };
 
@@ -95,7 +107,7 @@ test("filters combine with AND", async () => {
 
 test("the Users page endpoint (ui-ext/brute-force-user) accepts the same params", async () => {
   const qs = new URLSearchParams(
-    buildUserLookupParams([{ field: "username", value: LOOKUP_ADA.username }])
+    buildUserLookupRequests([{ field: "username", value: LOOKUP_ADA.username }])![0]
   );
   const res = await fetch(
     `${KC_BASE}/admin/realms/${KC_REALM}/ui-ext/brute-force-user?${qs}`,
@@ -104,6 +116,24 @@ test("the Users page endpoint (ui-ext/brute-force-user) accepts the same params"
   expect(res.ok).toBe(true);
   const users = (await res.json()) as Array<{ username: string }>;
   expect(users.map((u) => u.username)).toEqual([LOOKUP_ADA.username]);
+});
+
+test("a username-or-email lookup finds a user by email", async () => {
+  expect(
+    await lookup([{ field: USERNAME_OR_EMAIL, value: LOOKUP_ADAM.email }])
+  ).toEqual([LOOKUP_ADAM.username]);
+});
+
+test("a username-or-email lookup finds a user with an @ username and no email", async () => {
+  expect(
+    await lookup([{ field: USERNAME_OR_EMAIL, value: LOOKUP_NO_EMAIL.username }])
+  ).toEqual([LOOKUP_NO_EMAIL.username]);
+});
+
+test("an email lookup misses a user with an @ username and no email", async () => {
+  expect(
+    await lookup([{ field: "email", value: LOOKUP_NO_EMAIL.username }])
+  ).toEqual([]);
 });
 
 test("picker lookups find several exact values, of mixed kinds", async () => {

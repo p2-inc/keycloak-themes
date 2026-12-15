@@ -32,7 +32,8 @@ import { KeycloakDataTable } from "../../shared/keycloak-ui-shared";
 import { emptyFormatter } from "../util";
 import { UserLookup, UserLookupChips } from "../phaseII/user/UserLookup";
 import {
-  buildUserLookupParams,
+  buildUserLookupRequests,
+  findInAllLookups,
   type UserLookupFilter,
 } from "../phaseII/user/user-lookup";
 
@@ -95,15 +96,10 @@ export const MemberModal = ({
   );
 
   const loader = async (first?: number, max?: number) => {
-    const lookupParams = buildUserLookupParams(filters);
-    if (!lookupParams) return [];
+    const requests = buildUserLookupRequests(filters);
+    if (!requests) return [];
 
     const members = await membersQuery(first, max);
-    const params: { [name: string]: string | number } = {
-      first: first!,
-      max: max! + members.length,
-      ...lookupParams,
-    };
 
     const usersQuery = orgId
       ? async (params: { [name: string]: string | number }) => {
@@ -117,7 +113,12 @@ export const MemberModal = ({
         };
 
     try {
-      const users = await usersQuery(params);
+      const users = await findInAllLookups(
+        requests,
+        usersQuery,
+        first,
+        max! + members.length,
+      );
       const filtered = differenceBy(users, members, "id");
       return (
         filterEmptyEmail ? filtered.filter((u) => u.email) : filtered

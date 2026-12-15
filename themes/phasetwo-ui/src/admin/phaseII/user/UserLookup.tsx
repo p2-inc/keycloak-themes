@@ -22,6 +22,8 @@ import { label } from "@/shared/keycloak-ui-shared";
 import {
   addLookupFilter,
   detectLookupField,
+  isBuiltInField,
+  USERNAME_OR_EMAIL,
   type UserLookupFilter,
 } from "./user-lookup";
 
@@ -252,8 +254,7 @@ export const UserLookupChips = ({ filters, onChange }: UserLookupChipsProps) => 
   );
 };
 
-const isAttribute = (field: string) =>
-  !["username", "email", "id"].includes(field);
+const isAttribute = (field: string) => !isBuiltInField(field);
 
 function fieldLabel(
   t: (key: string) => string,
@@ -262,6 +263,7 @@ function fieldLabel(
 ) {
   if (field === "username") return t("username");
   if (field === "email") return t("email");
+  if (field === USERNAME_OR_EMAIL) return t("userLookupUsernameOrEmail");
   if (field === "id") return t("userLookupUserId");
   return attributeLabel(field);
 }

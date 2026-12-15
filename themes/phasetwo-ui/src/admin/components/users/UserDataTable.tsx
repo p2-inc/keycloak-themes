@@ -52,7 +52,8 @@ import { UserDataTableToolbarItems } from "./UserDataTableToolbarItems";
 import { NetworkError } from "@keycloak/keycloak-admin-client";
 import { UserLookupChips } from "../../phaseII/user/UserLookup";
 import {
-  buildUserLookupParams,
+  buildUserLookupRequests,
+  findInAllLookups,
   type UserLookupFilter,
 } from "../../phaseII/user/user-lookup";
 import { isGuardedConsoleUser } from "../../phaseII/hosted-guards-context";
@@ -156,19 +157,20 @@ export function UserDataTable() {
   );
 
   const loader = async (first?: number, max?: number) => {
-    const lookup = buildUserLookupParams(filters);
+    const requests = buildUserLookupRequests(filters);
 
-    if (!listUsers && !lookup) {
+    if (!listUsers && !requests) {
       return [];
     }
 
     try {
-      return await findUsers(adminClient, {
-        briefRepresentation: true,
-        first: first!,
-        max: max!,
-        ...lookup,
-      });
+      return await findInAllLookups(
+        requests ?? [{}],
+        (params) =>
+          findUsers(adminClient, { briefRepresentation: true, ...params }),
+        first,
+        max,
+      );
     } catch (error) {
       if (uiRealmInfo.userProfileProvidersEnabled) {
         addError("noUsersFoundErrorStorage", error);

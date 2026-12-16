@@ -1007,17 +1007,19 @@
     border-start-start-radius: 0 !important;
     border-end-start-radius: 0 !important;
   }
-  /* Some groups put a control straight in the input group without an item
-     wrapper (the password field's show/hide button). */
-  & .pf-v5-c-input-group > :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button):not(:last-child),
-  & .pf-v5-c-input-group > :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button):not(:last-child)::before,
-  & .pf-v5-c-input-group > :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button):not(:last-child)::after {
+  /* Some groups put a control straight in the group without an item
+     wrapper: the password field's show/hide button, and the copy field's
+     expand toggle, input and copy button (its own __group, not an input
+     group). */
+  & :is(.pf-v5-c-input-group, .pf-v5-c-clipboard-copy__group) > :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button):not(:last-child),
+  & :is(.pf-v5-c-input-group, .pf-v5-c-clipboard-copy__group) > :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button):not(:last-child)::before,
+  & :is(.pf-v5-c-input-group, .pf-v5-c-clipboard-copy__group) > :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button):not(:last-child)::after {
     border-start-end-radius: 0 !important;
     border-end-end-radius: 0 !important;
   }
-  & .pf-v5-c-input-group > :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button):not(:first-child),
-  & .pf-v5-c-input-group > :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button):not(:first-child)::before,
-  & .pf-v5-c-input-group > :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button):not(:first-child)::after {
+  & :is(.pf-v5-c-input-group, .pf-v5-c-clipboard-copy__group) > :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button):not(:first-child),
+  & :is(.pf-v5-c-input-group, .pf-v5-c-clipboard-copy__group) > :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button):not(:first-child)::before,
+  & :is(.pf-v5-c-input-group, .pf-v5-c-clipboard-copy__group) > :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button):not(:first-child)::after {
     border-start-start-radius: 0 !important;
     border-end-start-radius: 0 !important;
   }

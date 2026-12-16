@@ -16,10 +16,12 @@ public class OverridableEmailSenderProviderFactory extends DefaultEmailSenderPro
 
   private Integer maxEmails;
   private Map<String, String> conf;
+  private boolean allowLegacyIdnConversion;
 
   @Override
   public OverridableEmailSenderProvider create(KeycloakSession session) {
-    return new OverridableEmailSenderProvider(session, getEmailAuthenticators(), conf, maxEmails);
+    return new OverridableEmailSenderProvider(
+        session, getEmailAuthenticators(), conf, maxEmails, allowLegacyIdnConversion);
   }
 
   public static final String[] PROPERTY_NAMES = {
@@ -40,6 +42,7 @@ public class OverridableEmailSenderProviderFactory extends DefaultEmailSenderPro
   @Override
   public void init(Config.Scope config) {
     super.init(config);
+    this.allowLegacyIdnConversion = config.getBoolean(ALLOW_LEGACY_IDN_CONVERSION_PROP, false);
     log.info("Initializing config for email sender.");
     this.maxEmails = config.getInt("maxEmails", 100);
     log.infof("maxEmails set to %d", this.maxEmails);

@@ -783,16 +783,36 @@
   }
 
   /* A framed table sits in a rounded box with an inset from the page edge,
-     like the Cloudflare and WorkOS lists. */
+     like the Cloudflare and WorkOS lists. The box must not clip its
+     contents: row action menus (the kebab on Identity providers, Clients,
+     and so on) open inline inside the last cell and would be cut off at
+     the frame. The corner cells take the radius instead, so a header or
+     hover background can't square off the rounded corners. */
   & .pf-v5-c-page__main-section .pf-v5-c-table:not(.pf-m-tree-view):not(.pf-v5-c-table .pf-v5-c-table) {
+    --p2-table-corner: calc(var(--p2-radius-lg) - 1px);
     border: var(--p2-table-frame, none);
     border-radius: var(--p2-radius-lg);
-    overflow: clip;
     width: calc(100% - 2 * var(--p2-table-inset, 0px));
     margin-inline: var(--p2-table-inset, 0px);
     /* Keep the box off the divider under the toolbar and the pagination
        below, instead of butting its border against them. */
     margin-block: var(--p2-table-gap, 0px);
+  }
+  & .pf-v5-c-page__main-section .pf-v5-c-table:not(.pf-m-tree-view):not(.pf-v5-c-table .pf-v5-c-table) {
+    & > thead:first-child > tr:first-child > :first-child {
+      border-top-left-radius: var(--p2-table-corner);
+    }
+    /* The header row ends in a ::after filler cell (above), so that is
+       the top-right corner, not the last th. */
+    & > thead:first-child > tr:first-child::after {
+      border-top-right-radius: var(--p2-table-corner);
+    }
+    & > :last-child > tr:last-child > :first-child {
+      border-bottom-left-radius: var(--p2-table-corner);
+    }
+    & > :last-child > tr:last-child > :last-child {
+      border-bottom-right-radius: var(--p2-table-corner);
+    }
   }
 
   /* --- Buttons ---------------------------------------------------------- */

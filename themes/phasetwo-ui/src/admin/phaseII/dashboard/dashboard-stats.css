@@ -39,7 +39,9 @@
 
 .p2-flow-badge {
   display: inline-flex;
-  align-items: center;
+  /* The label and value use different font sizes, so centering their line
+     boxes leaves the smaller uppercase label riding high. Share a baseline. */
+  align-items: baseline;
   gap: 4px;
   padding: 3px 10px;
   border-radius: 100px;

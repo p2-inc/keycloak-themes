@@ -1023,6 +1023,27 @@
     border-start-start-radius: 0 !important;
     border-end-start-radius: 0 !important;
   }
+  /* A borderless neighbor (a link or plain icon button, like the org
+     domains' remove button) leaves nothing to join to, so keep the round
+     corners on that side. */
+  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:has(+ .pf-v5-c-input-group__item > .pf-v5-c-button:is(.pf-m-link, .pf-m-plain):only-child) :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button),
+  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:has(+ .pf-v5-c-input-group__item > .pf-v5-c-button:is(.pf-m-link, .pf-m-plain):only-child) :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button)::before,
+  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:has(+ .pf-v5-c-input-group__item > .pf-v5-c-button:is(.pf-m-link, .pf-m-plain):only-child) :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button)::after,
+  & :is(.pf-v5-c-input-group, .pf-v5-c-clipboard-copy__group) > :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button):has(+ .pf-v5-c-button:is(.pf-m-link, .pf-m-plain)),
+  & :is(.pf-v5-c-input-group, .pf-v5-c-clipboard-copy__group) > :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button):has(+ .pf-v5-c-button:is(.pf-m-link, .pf-m-plain))::before,
+  & :is(.pf-v5-c-input-group, .pf-v5-c-clipboard-copy__group) > :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button):has(+ .pf-v5-c-button:is(.pf-m-link, .pf-m-plain))::after {
+    border-start-end-radius: var(--p2-radius) !important;
+    border-end-end-radius: var(--p2-radius) !important;
+  }
+  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:has(> .pf-v5-c-button:is(.pf-m-link, .pf-m-plain):only-child) + .pf-v5-c-input-group__item :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button),
+  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:has(> .pf-v5-c-button:is(.pf-m-link, .pf-m-plain):only-child) + .pf-v5-c-input-group__item :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button)::before,
+  & .pf-v5-c-input-group > .pf-v5-c-input-group__item:has(> .pf-v5-c-button:is(.pf-m-link, .pf-m-plain):only-child) + .pf-v5-c-input-group__item :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button)::after,
+  & :is(.pf-v5-c-input-group, .pf-v5-c-clipboard-copy__group) > .pf-v5-c-button:is(.pf-m-link, .pf-m-plain) + :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button),
+  & :is(.pf-v5-c-input-group, .pf-v5-c-clipboard-copy__group) > .pf-v5-c-button:is(.pf-m-link, .pf-m-plain) + :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button)::before,
+  & :is(.pf-v5-c-input-group, .pf-v5-c-clipboard-copy__group) > .pf-v5-c-button:is(.pf-m-link, .pf-m-plain) + :is(.pf-v5-c-menu-toggle, .pf-v5-c-form-control, .pf-v5-c-text-input-group, .pf-v5-c-button)::after {
+    border-start-start-radius: var(--p2-radius) !important;
+    border-end-start-radius: var(--p2-radius) !important;
+  }
   /* A control button joined to an input (the users list's "Add filter") gets
      the input's border, also while disabled, and follows the group's
      rounded end. */

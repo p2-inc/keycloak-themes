@@ -315,3 +315,23 @@ input[type="checkbox"] {
 div.w-tc-editor {
   font-family: "ui-monospace,SFMono-Regular,SF Mono,Consolas,Liberation Mono,Menlo,monospace";
 }
+
+/* Page loaders: keep the spinner at the center of the screen through every
+   loading stage. Startup shows, in turn, KeycloakContext's bare spinner
+   (top-left of #root), the admin client's Bullseye (top-center, since #root
+   has no height yet) and the route Suspense fallback in the page's main
+   area (center of the content, offset by the header and sidebar), so the
+   spinner jumped twice. Inline loaders in tables and cards sit elsewhere and
+   are not affected. */
+#root > .pf-v5-c-spinner {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+}
+#root > .pf-v5-l-bullseye,
+.pf-v5-c-page__main > .pf-v5-l-bullseye:has(> .pf-v5-c-spinner:only-child) {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}

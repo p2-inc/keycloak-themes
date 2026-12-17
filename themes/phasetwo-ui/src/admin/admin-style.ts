@@ -12,9 +12,11 @@ import {
   loadSettings,
   themeLabEnabled,
 } from "./theme-lab/settings";
+import { syncSpinners } from "./spinner-sync";
 
 export function applyAdminStyle() {
   applySettings(loadSettings());
+  syncSpinners();
   void import("./admin-fonts");
   if (themeLabEnabled()) {
     void import("./theme-lab");

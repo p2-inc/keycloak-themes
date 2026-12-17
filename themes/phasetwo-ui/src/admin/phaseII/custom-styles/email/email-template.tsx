@@ -5,6 +5,7 @@ import {
   AlertVariant,
   Button,
   Divider,
+  ExpandableSection,
   Form,
   FormGroup,
   MenuToggle,
@@ -35,6 +36,7 @@ import { useRealm } from "../../../context/realm-context/RealmContext";
 import { useAccess } from "../../../context/access/Access";
 import { SaveReset } from "../components/SaveReset";
 import useStylesFetcher from "../useStylesFetcher";
+import { EmailTextEditor } from "./email-text-editor";
 import { useAdminClient } from "../../../admin-client";
 import {
   isValidLength,
@@ -332,6 +334,7 @@ export const EmailTemplate = ({ realm, refresh }: EmailTemplateTabProps) => {
   const [selectedTemplate, setSelectedTemplate] =
     useState<string>("Select a template");
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>();
+  const [isMarkupExpanded, setIsMarkupExpanded] = useState(false);
   const [templateSelectDisabled, setTemplateSelectDisabled] = useState(
     !hasEmailThemeSettingsEnabled,
   );
@@ -622,11 +625,11 @@ export const EmailTemplate = ({ realm, refresh }: EmailTemplateTabProps) => {
         Template Overrides
       </h2>
       <p className="pf-v5-u-mb-lg pf-v5-u-color-400">
-        Override the content of individual email templates. You are editing what
-        goes <em>inside</em> the email &mdash; the logo, footer and colours
-        above are applied around it automatically, so there is no need to repeat
-        them here. Select a template below to customize its HTML and plain-text
-        versions.
+        Change the text of individual emails. Select an email below to edit its
+        subject and body text directly; the logo, footer and colors above are
+        applied around it automatically. Text changes are saved as realm
+        localization overrides, per language. To change the structure of an
+        email, edit its template markup.
       </p>
 
       <Form className="pf-v5-u-mb-lg">
@@ -662,6 +665,23 @@ export const EmailTemplate = ({ realm, refresh }: EmailTemplateTabProps) => {
         </FormGroup>
       </Form>
 
+      {selectedTemplateId && (
+        <>
+          <h3 className="pf-v5-c-title pf-m-lg pf-v5-u-mb-md">Email text</h3>
+          <EmailTextEditor
+            realm={realm}
+            templateName={selectedTemplateId}
+            canManage={canManageRealm}
+          />
+        </>
+      )}
+
+      <ExpandableSection
+        toggleText="Edit template markup (advanced)"
+        isExpanded={isMarkupExpanded}
+        onToggle={(_e, expanded) => setIsMarkupExpanded(expanded)}
+        className="pf-v5-u-mt-md"
+      >
       <Form isHorizontal>
         <FormProvider {...form}>
           <TextAreaControl
@@ -690,6 +710,7 @@ export const EmailTemplate = ({ realm, refresh }: EmailTemplateTabProps) => {
           />
         </FormProvider>
       </Form>
+      </ExpandableSection>
     </PageSection>
   );
 };

@@ -18,6 +18,7 @@ import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
@@ -25,7 +26,14 @@ import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.extern.jbosslog.JBossLog;
@@ -150,6 +158,85 @@ public class EmailsResource extends AbstractAdminResource {
     } catch (IOException e) {
       throw new NotFoundException("Unable to get template " + templateName, e);
     }
+  }
+
+  /**
+   * The messages a template's copy comes from, for the admin UI to edit as text: the subject, then
+   * every {@code msg("key", ...)} the HTML and text bodies render. Each entry carries the theme's
+   * text for the locale ({@code defaultValue}), the realm's localization override if it has one
+   * ({@code value}), and the names of the arguments that fill its {@code {0}}, {@code {1}}, ...
+   * placeholders.
+   *
+   * <p>Overrides are read from, and saved by the UI to, Keycloak's realm localization texts, which
+   * take precedence over the theme on both the FreeMarker and the mustache rendering paths. A
+   * mustache body writes its copy inline, so for the legacy themes only the subject is listed.
+   */
+  @GET
+  @Produces(MediaType.APPLICATION_JSON)
+  @Path("templates/{templateName}/messages")
+  public Map<String, Object> getEmailTemplateMessages(
+      @PathParam("templateName") String templateName, @QueryParam("locale") String localeParam) {
+    if (!permissions.realm().canViewRealm()) {
+      throw new ForbiddenException("Get email template messages requires view-realm");
+    }
+    if (!templateExists(templateName)) {
+      throw new NotFoundException(templateName + " not found");
+    }
+    String locale = StringUtil.isNotBlank(localeParam) ? localeParam.trim() : defaultLocale();
+    try {
+      Theme theme = getEmailThemeForRealm(session);
+      Properties defaults = theme.getMessages(Locale.forLanguageTag(locale));
+      Map<String, String> overrides = realm.getRealmLocalizationTextsByLocale(locale);
+
+      List<Map<String, Object>> messages = new ArrayList<>();
+      Set<String> seen = new HashSet<>();
+      for (EmailMessageRefs.Ref ref :
+          EmailMessageRefs.SUBJECTS.getOrDefault(templateName, List.of())) {
+        if (seen.add(ref.key())) messages.add(message(ref, "subject", defaults, overrides));
+      }
+      for (String type : new String[] {"html", "text"}) {
+        String path = getTemplatePath(theme, type, templateName);
+        if (!path.endsWith(".ftl") || theme.getTemplate(path) == null) continue;
+        for (EmailMessageRefs.Ref ref :
+            EmailMessageRefs.find(MustacheProvider.templateToString(path, theme))) {
+          if (seen.add(ref.key())) messages.add(message(ref, type, defaults, overrides));
+        }
+      }
+
+      Map<String, Object> out = new LinkedHashMap<>();
+      out.put("templateName", templateName);
+      out.put("locale", locale);
+      out.put("messages", messages);
+      return out;
+    } catch (IOException e) {
+      throw new NotFoundException("Unable to get messages for template " + templateName, e);
+    }
+  }
+
+  private String defaultLocale() {
+    String l = realm.getDefaultLocale();
+    return StringUtil.isNotBlank(l) ? l : Locale.ENGLISH.toLanguageTag();
+  }
+
+  private static Map<String, Object> message(
+      EmailMessageRefs.Ref ref, String usage, Properties defaults, Map<String, String> overrides) {
+    List<String> names = new ArrayList<>();
+    Set<String> used = new HashSet<>();
+    for (int i = 0; i < ref.args().size(); i++) {
+      String name = EmailMessageRefs.argName(ref.args().get(i), i);
+      if (!used.add(name)) {
+        name = name + i;
+        used.add(name);
+      }
+      names.add(name);
+    }
+    Map<String, Object> m = new LinkedHashMap<>();
+    m.put("key", ref.key());
+    m.put("usage", usage);
+    m.put("args", names);
+    m.put("defaultValue", defaults == null ? null : defaults.getProperty(ref.key()));
+    m.put("value", overrides == null ? null : overrides.get(ref.key()));
+    return m;
   }
 
   @PUT

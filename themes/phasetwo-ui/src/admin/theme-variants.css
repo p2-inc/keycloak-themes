@@ -847,14 +847,18 @@
     --pf-v5-c-button--m-secondary--hover--Color: var(--p2-fg);
     --pf-v5-c-button--m-secondary--focus--Color: var(--p2-fg);
     --pf-v5-c-button--m-secondary--active--Color: var(--p2-fg);
-    --pf-v5-c-button--m-secondary--BackgroundColor: var(--p2-surface);
-    --pf-v5-c-button--m-secondary--hover--BackgroundColor: var(--p2-surface-2);
-    --pf-v5-c-button--m-secondary--focus--BackgroundColor: var(--p2-surface-2);
+    /* A filled face and a border well above the card outline's, so a
+       secondary button inside a framed list or card reads as a button. */
+    --p2-secondary-border: color-mix(in srgb, var(--p2-fg) 26%, transparent);
+    --p2-secondary-border-hover: color-mix(in srgb, var(--p2-fg) 40%, transparent);
+    --pf-v5-c-button--m-secondary--BackgroundColor: var(--p2-surface-2);
+    --pf-v5-c-button--m-secondary--hover--BackgroundColor: var(--p2-surface-3);
+    --pf-v5-c-button--m-secondary--focus--BackgroundColor: var(--p2-surface-3);
     --pf-v5-c-button--m-secondary--active--BackgroundColor: var(--p2-surface-3);
-    --pf-v5-c-button--m-secondary--after--BorderColor: var(--p2-border-strong);
-    --pf-v5-c-button--m-secondary--hover--after--BorderColor: var(--p2-border-strong);
-    --pf-v5-c-button--m-secondary--focus--after--BorderColor: var(--p2-border-strong);
-    --pf-v5-c-button--m-secondary--active--after--BorderColor: var(--p2-border-strong);
+    --pf-v5-c-button--m-secondary--after--BorderColor: var(--p2-secondary-border);
+    --pf-v5-c-button--m-secondary--hover--after--BorderColor: var(--p2-secondary-border-hover);
+    --pf-v5-c-button--m-secondary--focus--after--BorderColor: var(--p2-secondary-border-hover);
+    --pf-v5-c-button--m-secondary--active--after--BorderColor: var(--p2-secondary-border-hover);
     --pf-v5-c-button--m-tertiary--Color: var(--p2-fg);
     --pf-v5-c-button--m-tertiary--hover--Color: var(--p2-fg);
     --pf-v5-c-button--m-tertiary--after--BorderColor: var(--p2-border-strong);
@@ -986,6 +990,18 @@
     --pf-v5-c-menu-toggle--before--BorderLeftColor: var(--p2-primary);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--p2-primary) 22%, transparent);
     outline: none;
+  }
+  /* PatternFly drops a disabled input's border, leaving only its fill, so a
+     disabled field (the account console's Username) all but vanished in dark
+     mode. Keep the border and set it apart with a muted fill and text. */
+  & .pf-v5-c-form-control.pf-m-disabled {
+    --pf-v5-c-form-control--before--BorderStyle: solid;
+    --pf-v5-c-form-control--before--BorderTopColor: var(--p2-border-strong);
+    --pf-v5-c-form-control--before--BorderRightColor: var(--p2-border-strong);
+    --pf-v5-c-form-control--before--BorderBottomColor: var(--p2-border-strong);
+    --pf-v5-c-form-control--before--BorderLeftColor: var(--p2-border-strong);
+    --pf-v5-c-form-control--BackgroundColor: var(--p2-surface-2);
+    --pf-v5-c-form-control--Color: var(--p2-fg-muted);
   }
   /* Filter toolbars put a toggle and an input side by side; give the group
      one border rather than two halves. */

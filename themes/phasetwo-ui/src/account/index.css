@@ -3,6 +3,8 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
 @import "tw-animate-css";
+/* The admin console's style variants (Edge ships), so both consoles match. */
+@import "../admin/theme-variants.css";
 
 @source "./**/*.{ts,tsx}";
 @source "../components/**/*.{ts,tsx}";
@@ -235,4 +237,35 @@ img.keycloak__pageheader_brand {
   --pf-v5-c-page__sidebar-body--m-menu--c-context-selector--BorderBottomColor: var(
     --nav-border
   );
+}
+
+/* The account pages list things in data lists, not tables. Frame them the
+   way the console style frames the admin console's tables: a rounded box with
+   row dividers inside, and no double line at the bottom. */
+:root[data-p2-style]:not([data-p2-style="classic"]) .pf-v5-c-page__main-section .pf-v5-c-data-list {
+  --pf-v5-c-data-list--BorderTopWidth: 0;
+  --pf-v5-c-data-list--BackgroundColor: var(--p2-surface);
+  --pf-v5-c-data-list__item--BackgroundColor: transparent;
+  --pf-v5-c-data-list__item--BorderBottomColor: var(--p2-border);
+  border: 1px solid var(--p2-border);
+  border-radius: var(--p2-radius-lg);
+
+  & > .pf-v5-c-data-list__item:last-child {
+    --pf-v5-c-data-list__item--BorderBottomWidth: 0;
+  }
+}
+
+/* The Applications list's column-names row reads like a table header. */
+:root[data-p2-style]:not([data-p2-style="classic"]) #applications-list-header {
+  background-color: var(--p2-table-head-bg);
+  border-radius: calc(var(--p2-radius-lg) - 1px) calc(var(--p2-radius-lg) - 1px) 0 0;
+  color: var(--p2-fg-muted);
+  font-size: var(--p2-fs-sm);
+
+  & .pf-v5-c-data-list__item-row {
+    min-height: 0;
+  }
+  & .pf-v5-c-data-list__cell {
+    font-weight: 500;
+  }
 }

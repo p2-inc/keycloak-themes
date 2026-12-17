@@ -66,7 +66,9 @@ export const Header = () => {
         href: indexHref,
         src: logoSvgUrl,
         alt: t("logo"),
-        className: style.brand,
+        // The admin console's class, so the console style sizes the logo and swaps in
+        // the ink wordmark on light mastheads.
+        className: `${style.brand} keycloak__pageheader_brand`,
       }}
       toolbarItems={[<ReferrerLink key="link" />]}
     />

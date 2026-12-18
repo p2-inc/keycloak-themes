@@ -131,7 +131,7 @@ public class FreeMarkerAndMustacheEmailTemplateProvider extends FreeMarkerEmailT
 
       KeycloakUriInfo uriInfo = session.getContext().getUri();
       Properties rb = new Properties();
-      if (!StringUtil.isNotBlank(realm.getDefaultLocale())) {
+      if (StringUtil.isNotBlank(realm.getDefaultLocale())) {
         rb.putAll(realm.getRealmLocalizationTextsByLocale(realm.getDefaultLocale()));
       }
       rb.putAll(theme.getMessages(locale));

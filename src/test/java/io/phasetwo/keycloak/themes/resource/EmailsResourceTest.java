@@ -21,9 +21,12 @@ import org.apache.http.entity.ContentType;
 import org.apache.http.entity.mime.HttpMultipartMode;
 import org.apache.http.entity.mime.MultipartEntityBuilder;
 import org.apache.http.entity.mime.content.StringBody;
+import org.apache.http.util.EntityUtils;
 import org.junit.jupiter.api.Test;
 import org.keycloak.admin.client.Keycloak;
+import org.keycloak.representations.idm.CredentialRepresentation;
 import org.keycloak.representations.idm.RealmRepresentation;
+import org.keycloak.representations.idm.UserRepresentation;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 @JBossLog
@@ -190,6 +193,88 @@ public class EmailsResourceTest extends AbstractResourceTest {
             .auth(getKeycloak().tokenManager().getAccessTokenString())
             .asResponse();
     assertThat(response.getStatus(), is(404));
+  }
+
+  /** A user without view-realm or manage-realm can't read or change templates. */
+  @Test
+  public void testTemplatesRequireRealmRoles() throws Exception {
+    String realmName = createRealm("emails-no-roles");
+    UserRepresentation user = new UserRepresentation();
+    user.setEnabled(true);
+    user.setUsername("plain-user");
+    user.setEmail("plain-user@example.com");
+    user.setEmailVerified(true);
+    user.setFirstName("Plain");
+    user.setLastName("User");
+    CredentialRepresentation password = new CredentialRepresentation();
+    password.setType(CredentialRepresentation.PASSWORD);
+    password.setValue("plain-password");
+    password.setTemporary(false);
+    user.setCredentials(List.of(password));
+    getKeycloak().realm(realmName).users().create(user).close();
+    String token =
+        Keycloak.getInstance(
+                container.getAuthServerUrl(),
+                realmName,
+                "plain-user",
+                "plain-password",
+                "admin-cli")
+            .tokenManager()
+            .getAccessTokenString();
+
+    for (String[] path :
+        new String[][] {
+          {"templates"},
+          {"templates", "text", "email-verification"},
+          {"templates", "email-verification", "messages"}
+        }) {
+      LegacySimpleHttp.Response response =
+          LegacySimpleHttp.doGet(url(realmName, path), httpClient).auth(token).asResponse();
+      assertThat(String.join("/", path), response.getStatus(), is(403));
+    }
+    assertThat(putTemplate(realmName, "email-verification", "template", "x", token), is(403));
+  }
+
+  @Test
+  public void testUpdateNonexistentTemplate() throws Exception {
+    String token = getKeycloak().tokenManager().getAccessTokenString();
+    assertThat(putTemplate("master", "foo-bar", "template", "x", token), is(404));
+  }
+
+  @Test
+  public void testUpdateTemplateWithoutATemplatePart() throws Exception {
+    String token = getKeycloak().tokenManager().getAccessTokenString();
+    assertThat(putTemplate("master", "email-verification", "other", "x", token), is(400));
+  }
+
+  /** Stock Keycloak has no magic-link email, so there is no template to edit. */
+  @Test
+  public void testGetTemplateMissingFromTheTheme() throws Exception {
+    Keycloak keycloak = getKeycloak();
+    String realmName = createRealm("emails-stock-missing");
+    RealmRepresentation r = keycloak.realm(realmName).toRepresentation();
+    r.setEmailTheme("keycloak");
+    keycloak.realm(realmName).update(r);
+
+    LegacySimpleHttp.Response response =
+        LegacySimpleHttp.doGet(url(realmName, "templates", "html", "magic-link-email"), httpClient)
+            .auth(keycloak.tokenManager().getAccessTokenString())
+            .asResponse();
+    assertThat(response.getStatus(), is(404));
+  }
+
+  int putTemplate(String realmName, String templateName, String part, String value, String token)
+      throws Exception {
+    HttpPut put = new HttpPut(url(realmName, "templates", "text", templateName));
+    MultipartEntityBuilder builder = MultipartEntityBuilder.create();
+    builder.setMode(HttpMultipartMode.BROWSER_COMPATIBLE);
+    builder.addPart(part, new StringBody(value, ContentType.MULTIPART_FORM_DATA));
+    put.setEntity(builder.build());
+    put.addHeader("Authorization", "Bearer " + token);
+    HttpResponse resp = httpClient.execute(put);
+    int status = resp.getStatusLine().getStatusCode();
+    EntityUtils.consumeQuietly(resp.getEntity());
+    return status;
   }
 
   String createRealm(String realmName) {

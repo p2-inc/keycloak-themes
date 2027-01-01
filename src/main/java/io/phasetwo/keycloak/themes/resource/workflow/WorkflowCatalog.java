@@ -33,8 +33,9 @@ import org.keycloak.provider.ProviderFactory;
  * built from: which resource type an event or condition applies to, whether it takes an argument,
  * or which {@code with:} keys a step reads. The providers do not declare their parameters either
  * ({@link WorkflowStepProviderFactory#getConfigProperties()} is empty for every stock step), so
- * this combines what can be discovered at runtime with a table of the stock providers' arguments.
- * A provider that is not in the table (a custom extension) is still listed, with its help text and
+ * this combines what can be discovered at runtime with a table of the arguments of the stock
+ * providers and of the ones in keycloak-orgs, which are only listed if that extension is installed.
+ * A provider that is not in the table (another extension) is still listed, with its help text and
  * any config properties it declares, and the builder edits its {@code with:} block as free
  * key/value pairs.
  */
@@ -101,7 +102,7 @@ public final class WorkflowCatalog {
       String note,
       boolean known) {}
 
-  // ---------- table of the stock providers ----------
+  // ---------- table of the stock and keycloak-orgs providers ----------
 
   private record EventInfo(String label, String description, Argument argument) {}
 
@@ -109,6 +110,8 @@ public final class WorkflowCatalog {
 
   private static final String LIST_HELP =
       "One or more, comma separated. Several values are sent as a YAML list.";
+
+  private static final String ORG_ROLE_PLACEHOLDER = "admin or acme/admin";
 
   private static Argument arg(String label, String placeholder, boolean required, String lookup) {
     return new Argument(label, placeholder, required, lookup);
@@ -184,6 +187,37 @@ public final class WorkflowCatalog {
     EVENTS.put(
         "client-authenticated",
         new EventInfo("Client authenticated", "A client authenticates to the realm.", null));
+    EVENTS.put(
+        "ext-org-member-added",
+        new EventInfo(
+            "Joined organization",
+            "A user becomes a member of an organization.",
+            arg("Organization ID or name (optional)", "any organization", false, null)));
+    EVENTS.put(
+        "ext-org-member-removed",
+        new EventInfo(
+            "Left organization",
+            "A user is removed from an organization.",
+            arg("Organization ID or name (optional)", "any organization", false, null)));
+    EVENTS.put(
+        "ext-org-role-granted",
+        new EventInfo(
+            "Organization role granted",
+            "A user is granted an organization role.",
+            arg("Role or organization/role (optional)", ORG_ROLE_PLACEHOLDER, false, null)));
+    EVENTS.put(
+        "ext-org-role-revoked",
+        new EventInfo(
+            "Organization role revoked",
+            "A user loses an organization role.",
+            arg("Role or organization/role (optional)", ORG_ROLE_PLACEHOLDER, false, null)));
+    EVENTS.put(
+        "ext-org-event-attribute",
+        new EventInfo(
+            "Organization has attribute",
+            "Any membership or role change in an organization with this attribute. It only narrows"
+                + " another trigger when combined with it using \"and\".",
+            arg("key or key=value", "plan=trial", true, null)));
 
     CONDITIONS.put(
         "has-user-attribute",
@@ -207,6 +241,30 @@ public final class WorkflowCatalog {
             "Has identity provider link",
             "The user is linked to an identity provider.",
             arg("Identity provider alias", "google", true, "idp")));
+    CONDITIONS.put(
+        "ext-org-is-member",
+        new EventInfo(
+            "Is member of organization",
+            "The user is a member of an organization.",
+            arg("Organization ID or name (optional)", "any organization", false, null)));
+    CONDITIONS.put(
+        "ext-org-has-role",
+        new EventInfo(
+            "Has organization role",
+            "The user has a role in an organization.",
+            arg("Role or organization/role", ORG_ROLE_PLACEHOLDER, true, null)));
+    CONDITIONS.put(
+        "ext-org-member-for",
+        new EventInfo(
+            "Member of organization for",
+            "The user has been a member of an organization for at least this long.",
+            arg("organization=duration", "*=30d", true, null)));
+    CONDITIONS.put(
+        "ext-org-role-held-for",
+        new EventInfo(
+            "Has had organization role for",
+            "The user was granted an organization role at least this long ago.",
+            arg("role=duration", "acme/trial-admin=14d", true, null)));
 
     STEPS.put(
         "notify-user",
@@ -361,6 +419,79 @@ public final class WorkflowCatalog {
                     true,
                     "0",
                     "0-based index into the step chain."))));
+    STEPS.put(
+        "ext-org-add-member",
+        new StepInfo(
+            "Add to organization",
+            "Add the user to an organization.",
+            null,
+            List.of(organizationParam(false))));
+    STEPS.put(
+        "ext-org-remove-member",
+        new StepInfo(
+            "Remove from organization",
+            "Remove the user and their roles from an organization.",
+            null,
+            List.of(organizationParam(true), heldForParam("memberships"))));
+    STEPS.put(
+        "ext-org-grant-role",
+        new StepInfo(
+            "Grant organization role",
+            "Grant one or more organization roles.",
+            null,
+            List.of(
+                organizationRoleParam(),
+                organizationParam(false),
+                param(
+                    "add-member",
+                    "Add the user to the organization first if needed",
+                    "boolean",
+                    false,
+                    null,
+                    "Off skips users who are not members."))));
+    STEPS.put(
+        "ext-org-revoke-role",
+        new StepInfo(
+            "Revoke organization role",
+            "Revoke one or more organization roles.",
+            null,
+            List.of(organizationRoleParam(), organizationParam(true), heldForParam("roles"))));
+    STEPS.put(
+        "ext-org-set-member-attribute",
+        new StepInfo(
+            "Set membership attribute",
+            "Set an attribute on the user's membership of an organization.",
+            null,
+            List.of(
+                param("key", "Attribute name", "text", true, "onboarding", null),
+                param("value", "Values", "list", true, "started", LIST_HELP),
+                organizationParam(true))));
+  }
+
+  /** The organization a keycloak-orgs step acts on. Only some steps accept {@code *}. */
+  private static Param organizationParam(boolean allowsAny) {
+    return param(
+        "organization",
+        "Organization ID or name",
+        "text",
+        false,
+        "the organization of the trigger",
+        "Required in a scheduled workflow, and at or after a step that waits."
+            + (allowsAny ? " Use * for every organization the user belongs to." : ""));
+  }
+
+  private static Param organizationRoleParam() {
+    return param("role", "Organization roles", "list", true, "basic-user", LIST_HELP);
+  }
+
+  private static Param heldForParam(String what) {
+    return param(
+        "held-for",
+        "Held for at least (optional)",
+        "text",
+        false,
+        "14d",
+        "Only act on " + what + " at least this old, for example 14d or 12h.");
   }
 
   private static final Map<String, String> NOTES =

@@ -1,7 +1,7 @@
 /**
  * Unit tests for the visual workflow builder's model: canvas graph -> YAML, YAML or REST
  * representation -> canvas graph, and the checks shown beside the YAML. Pure functions, run
- * against a snapshot of the workflow-catalog response of a stock Keycloak 26.8.
+ * against a snapshot of the workflow-catalog response of Keycloak 26.8 with keycloak-orgs.
  *
  * Run with: pnpm test:e2e --project unit
  */
@@ -107,6 +107,40 @@ test("the representation Keycloak returns loads onto the canvas and produces the
   expect(doc.state).toBeUndefined();
   expect(doc.steps[4].with.position).toBe(0);
   expect(doc.steps[3].with["propagate-to-provider"]).toBe(true);
+});
+
+test("organization steps keep a list of roles as a list, from the canvas and from Keycloak", () => {
+  const { yaml, issues } = generateYaml(
+    {
+      name: "onboard",
+      on: [{ event: "ext-org-member-added", param: "acme" }],
+      steps: [
+        { uses: "ext-org-grant-role", params: { role: "basic-user, reader", "add-member": "true" } },
+        { uses: "ext-org-set-member-attribute", params: { key: "onboarding", value: "started" } },
+      ],
+    },
+    cat,
+  );
+  expect(YAML.parse(yaml).steps).toEqual([
+    { uses: "ext-org-grant-role", with: { role: ["basic-user", "reader"], "add-member": true } },
+    { uses: "ext-org-set-member-attribute", with: { key: "onboarding", value: "started" } },
+  ]);
+  expect(issues.filter((i) => i.level !== "info")).toEqual([]);
+
+  const fromServer = {
+    name: "expire",
+    schedule: { after: "1d" },
+    if: "ext-org-role-held-for(trial-admin=14d)",
+    steps: [
+      {
+        uses: "ext-org-revoke-role",
+        with: { organization: "*", role: ["trial-admin", "trial-user"], "held-for": "14d" },
+      },
+    ],
+  };
+  const g = parseWorkflow(fromServer, cat);
+  const out = generate(g.nodes, g.edges, cat);
+  expect(normalizeWorkflow(out.yaml)).toEqual(normalizeWorkflow(fromServer));
 });
 
 test("keys the builder does not edit are kept, and server-owned keys are dropped", () => {

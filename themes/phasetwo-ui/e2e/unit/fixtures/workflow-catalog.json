@@ -111,6 +111,66 @@
       "description": "A client authenticates to the realm.",
       "resourceType": "CLIENTS",
       "known": true
+    },
+    {
+      "id": "ext-org-member-added",
+      "label": "Joined organization",
+      "description": "A user becomes a member of an organization.",
+      "resourceType": "USERS",
+      "argument": {
+        "label": "Organization ID or name (optional)",
+        "placeholder": "any organization",
+        "required": false
+      },
+      "known": true
+    },
+    {
+      "id": "ext-org-member-removed",
+      "label": "Left organization",
+      "description": "A user is removed from an organization.",
+      "resourceType": "USERS",
+      "argument": {
+        "label": "Organization ID or name (optional)",
+        "placeholder": "any organization",
+        "required": false
+      },
+      "known": true
+    },
+    {
+      "id": "ext-org-role-granted",
+      "label": "Organization role granted",
+      "description": "A user is granted an organization role.",
+      "resourceType": "USERS",
+      "argument": {
+        "label": "Role or organization/role (optional)",
+        "placeholder": "admin or acme/admin",
+        "required": false
+      },
+      "known": true
+    },
+    {
+      "id": "ext-org-role-revoked",
+      "label": "Organization role revoked",
+      "description": "A user loses an organization role.",
+      "resourceType": "USERS",
+      "argument": {
+        "label": "Role or organization/role (optional)",
+        "placeholder": "admin or acme/admin",
+        "required": false
+      },
+      "known": true
+    },
+    {
+      "id": "ext-org-event-attribute",
+      "label": "Organization has attribute",
+      "description": "Any membership or role change in an organization with this attribute. It only narrows another trigger when combined with it using \"and\".",
+      "resourceType": "USERS",
+      "argument": {
+        "label": "key or key=value",
+        "placeholder": "plan=trial",
+        "required": true
+      },
+      "known": true
     }
   ],
   "conditions": [
@@ -162,6 +222,51 @@
         "placeholder": "google",
         "required": true,
         "lookup": "idp"
+      },
+      "known": true
+    },
+    {
+      "id": "ext-org-is-member",
+      "label": "Is member of organization",
+      "description": "The user is a member of an organization.",
+      "resourceType": "USERS",
+      "argument": {
+        "label": "Organization ID or name (optional)",
+        "placeholder": "any organization",
+        "required": false
+      },
+      "known": true
+    },
+    {
+      "id": "ext-org-has-role",
+      "label": "Has organization role",
+      "description": "The user has a role in an organization.",
+      "argument": {
+        "label": "Role or organization/role",
+        "placeholder": "admin or acme/admin",
+        "required": true
+      },
+      "known": true
+    },
+    {
+      "id": "ext-org-member-for",
+      "label": "Member of organization for",
+      "description": "The user has been a member of an organization for at least this long.",
+      "argument": {
+        "label": "organization=duration",
+        "placeholder": "*=30d",
+        "required": true
+      },
+      "known": true
+    },
+    {
+      "id": "ext-org-role-held-for",
+      "label": "Has had organization role for",
+      "description": "The user was granted an organization role at least this long ago.",
+      "argument": {
+        "label": "role=duration",
+        "placeholder": "acme/trial-admin=14d",
+        "required": true
       },
       "known": true
     }
@@ -535,6 +640,160 @@
           "required": true,
           "placeholder": "0",
           "help": "0-based index into the step chain."
+        }
+      ],
+      "known": true
+    },
+    {
+      "id": "ext-org-add-member",
+      "label": "Add to organization",
+      "description": "Adds the user to an organization",
+      "resourceTypes": [
+        "USERS"
+      ],
+      "category": "user",
+      "params": [
+        {
+          "key": "organization",
+          "label": "Organization ID or name",
+          "type": "text",
+          "required": false,
+          "placeholder": "the organization of the trigger",
+          "help": "Required in a scheduled workflow, and at or after a step that waits."
+        }
+      ],
+      "known": true
+    },
+    {
+      "id": "ext-org-remove-member",
+      "label": "Remove from organization",
+      "description": "Removes the user from an organization",
+      "resourceTypes": [
+        "USERS"
+      ],
+      "category": "user",
+      "params": [
+        {
+          "key": "organization",
+          "label": "Organization ID or name",
+          "type": "text",
+          "required": false,
+          "placeholder": "the organization of the trigger",
+          "help": "Required in a scheduled workflow, and at or after a step that waits. Use * for every organization the user belongs to."
+        },
+        {
+          "key": "held-for",
+          "label": "Held for at least (optional)",
+          "type": "text",
+          "required": false,
+          "placeholder": "14d",
+          "help": "Only act on memberships at least this old, for example 14d or 12h."
+        }
+      ],
+      "known": true
+    },
+    {
+      "id": "ext-org-grant-role",
+      "label": "Grant organization role",
+      "description": "Grants one or more organization roles to the user",
+      "resourceTypes": [
+        "USERS"
+      ],
+      "category": "user",
+      "params": [
+        {
+          "key": "role",
+          "label": "Organization roles",
+          "type": "list",
+          "required": true,
+          "placeholder": "basic-user",
+          "help": "One or more, comma separated. Several values are sent as a YAML list."
+        },
+        {
+          "key": "organization",
+          "label": "Organization ID or name",
+          "type": "text",
+          "required": false,
+          "placeholder": "the organization of the trigger",
+          "help": "Required in a scheduled workflow, and at or after a step that waits."
+        },
+        {
+          "key": "add-member",
+          "label": "Add the user to the organization first if needed",
+          "type": "boolean",
+          "required": false,
+          "help": "Off skips users who are not members."
+        }
+      ],
+      "known": true
+    },
+    {
+      "id": "ext-org-revoke-role",
+      "label": "Revoke organization role",
+      "description": "Revokes one or more organization roles from the user",
+      "resourceTypes": [
+        "USERS"
+      ],
+      "category": "user",
+      "params": [
+        {
+          "key": "role",
+          "label": "Organization roles",
+          "type": "list",
+          "required": true,
+          "placeholder": "basic-user",
+          "help": "One or more, comma separated. Several values are sent as a YAML list."
+        },
+        {
+          "key": "organization",
+          "label": "Organization ID or name",
+          "type": "text",
+          "required": false,
+          "placeholder": "the organization of the trigger",
+          "help": "Required in a scheduled workflow, and at or after a step that waits. Use * for every organization the user belongs to."
+        },
+        {
+          "key": "held-for",
+          "label": "Held for at least (optional)",
+          "type": "text",
+          "required": false,
+          "placeholder": "14d",
+          "help": "Only act on roles at least this old, for example 14d or 12h."
+        }
+      ],
+      "known": true
+    },
+    {
+      "id": "ext-org-set-member-attribute",
+      "label": "Set membership attribute",
+      "description": "Sets an attribute on the membership of the user in an organization",
+      "resourceTypes": [
+        "USERS"
+      ],
+      "category": "user",
+      "params": [
+        {
+          "key": "key",
+          "label": "Attribute name",
+          "type": "text",
+          "required": true,
+          "placeholder": "onboarding"
+        },
+        {
+          "key": "value",
+          "label": "Values",
+          "type": "list",
+          "required": true,
+          "placeholder": "started",
+          "help": "One or more, comma separated. Several values are sent as a YAML list."
+        },
+        {
+          "key": "organization",
+          "label": "Organization ID or name",
+          "type": "text",
+          "required": false,
+          "placeholder": "the organization of the trigger",
+          "help": "Required in a scheduled workflow, and at or after a step that waits. Use * for every organization the user belongs to."
         }
       ],
       "known": true

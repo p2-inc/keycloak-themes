@@ -116,7 +116,20 @@ test("the catalog lists every workflow provider that serverinfo lists", async ()
   expect(cat.step("add-required-action")?.params[0].options).toContain("UPDATE_PASSWORD");
 });
 
-/** A realistic use of each stock step, the way an admin fills it in on the canvas. */
+test("the providers of keycloak-orgs are described, when it is installed", async () => {
+  const org = <T extends { id: string }>(list: T[]) => list.filter((d) => d.id.startsWith("ext-org-"));
+  const all = [...org(cat.events), ...org(cat.conditions), ...org(cat.steps)];
+  test.skip(all.length === 0, "keycloak-orgs has no workflow providers on this server");
+  for (const d of all) {
+    expect(d.known, d.id).toBe(true);
+    expect(d.label, d.id).not.toBe(d.id);
+  }
+  expect(cat.step("ext-org-grant-role")?.params).toContainEqual(
+    expect.objectContaining({ key: "role", type: "list", required: true }),
+  );
+});
+
+/** A realistic use of each step, the way an admin fills it in on the canvas. */
 const STEP_SAMPLES: Record<string, GraphSpec["steps"][number]> = {
   "notify-user": {
     uses: "notify-user",
@@ -143,6 +156,26 @@ const STEP_SAMPLES: Record<string, GraphSpec["steps"][number]> = {
   "delete-user": { uses: "delete-user", after: "1d", params: { "propagate-to-provider": "true" } },
   "disable-client": { uses: "disable-client", after: "30d" },
   "delete-client": { uses: "delete-client", after: "60d" },
+  // from keycloak-orgs. The sample trigger is not an organization event and "*" is not allowed
+  // everywhere, so they all name an organization. Keycloak does not check that it exists.
+  "ext-org-add-member": { uses: "ext-org-add-member", params: { organization: "acme" } },
+  "ext-org-remove-member": {
+    uses: "ext-org-remove-member",
+    after: "90d",
+    params: { organization: "*", "held-for": "30d" },
+  },
+  "ext-org-grant-role": {
+    uses: "ext-org-grant-role",
+    params: { role: "basic-user, reader", organization: "acme", "add-member": "true" },
+  },
+  "ext-org-revoke-role": {
+    uses: "ext-org-revoke-role",
+    params: { role: "trial-admin", organization: "*", "held-for": "14d" },
+  },
+  "ext-org-set-member-attribute": {
+    uses: "ext-org-set-member-attribute",
+    params: { key: "onboarding", value: "started", organization: "acme" },
+  },
 };
 
 function specFor(stepId: string): GraphSpec {
